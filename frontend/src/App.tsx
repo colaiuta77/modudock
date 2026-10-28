@@ -8,7 +8,6 @@ import {
 } from "react";
 import {
   Activity,
-  Anchor,
   CalendarClock,
   ChevronRight,
   CircleCheck,
@@ -166,11 +165,8 @@ function Login({ onLogin }: { onLogin: (user: User) => void }) {
   return (
     <main className="login-page">
       <div className="login-brand">
-        <span className="brand-icon">
-          <Anchor />
-        </span>
         <h1>
-          ModuDock <span>Go</span>
+          <img className="brand-logo brand-wordmark login-logo" src="/branding/modudock-logo.svg" alt="ModuDock" width={300} height={60} />
         </h1>
       </div>
       <Card className="login-card">
@@ -444,19 +440,14 @@ function Console({
       <button
         className="brand"
         onClick={() => onNavigate("overview")}
-        aria-label="ModuDock Go 개요"
+        aria-label="ModuDock 개요"
       >
-        <span className="brand-icon">
-          <Anchor />
-        </span>
-        {(!collapsed || mobile) && (
-          <span>
-            <strong>
-              ModuDock <em>Go</em>
-            </strong>
-            <small>Automation platform</small>
-          </span>
-        )}
+        <img
+          className={`brand-logo ${collapsed && !mobile ? "brand-symbol" : "brand-wordmark"}`}
+          src={collapsed && !mobile ? "/branding/modudock-symbol.svg" : "/branding/modudock-logo.svg"}
+          alt="ModuDock" width={collapsed && !mobile ? 36 : 176} height={36}
+        />
+        {(!collapsed || mobile) && <small>Automation platform</small>}
       </button>
       <nav aria-label={mobile ? "모바일 내비게이션" : "주 내비게이션"}>
         {navigation.map((item) => navButton(item, mobile))}
@@ -533,7 +524,7 @@ function Console({
               {nav(true)}
             </SheetContent>
           </Sheet>
-          <span className="header-brand">ModuDock Go</span>
+          <img className="header-brand brand-logo brand-wordmark" src="/branding/modudock-logo.svg" alt="ModuDock" width={110} height={26} />
           </div>
           <div className="header-actions">
             <PreferencesPanel {...display} />
@@ -687,7 +678,7 @@ function Console({
           )}
         </main>
         <footer className="page-footer">
-          <span>ModuDock Go</span>
+          <span>ModuDock</span>
           <div className="footer-links">
             <a href="/third-party-notices.txt" target="_blank" rel="noreferrer">오픈소스 라이선스</a>
             <a className="footer-source" href="https://github.com/colaiuta77/modudock"

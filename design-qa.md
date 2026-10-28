@@ -116,3 +116,20 @@ final result: passed
 - [x] 전체 테스트·빌드·독립 검토.
 
 final result: passed
+
+---
+
+# 추가 검증. 사용자 제공 ModuDock 로고·파비콘
+
+- Source visual truth는 사용자 지정 modudock-assets의 preview.png, logo/modudock-logo-1024.png(1024×180px), 원본 가로/심볼 SVG와 웹 아이콘이다. 이 경로와 선택 이유는 docs/branding/plan.md에 기록했다.
+- 가로 SVG viewBox는232 118 1600 282, 심볼은240 126 318 265이다. 모든 원본9개를 바이트 그대로 복사했고 SHA-256 및 배포 빌드 해시가 일치한다. 생성·트레이싱·폰트 재작성은 수행하지 않았다.
+- 원본 가로 로고와 실제 데스크톱/로그인 캡처를 같은 입력에 함께 열어 도형·글자·색·비율을 비교했다. 구현은 object-fit:contain으로 가로 로고176×36px, 심볼36×36px, 모바일 상단110×26px, 모바일 로그인265×60px 상자에 비율을 유지한다. 원본과 viewport 크기가 달라 픽셀 일치율은 주장하지 않는다.
+- 로고 글꼴은 제공 SVG 윤곽 그대로이고 나머지 UI의 Precision 타이포그래피는 유지했다. 브랜드 옆 Go는 제거했고 페이지 제목·모바일·푸터도 ModuDock으로 통일했다. 새 아이콘·이미지를 생성하거나 기존 브랜드를 근사하지 않았다.
+- 다크는 원본 안내에 따라 흰 로고 바탕을 사용한다. 심볼 그라데이션은 원본 색을 그대로 유지한다. 간격과 로고 위계는 펼침/접힘/모바일/로그인에서 확인했고 잘림이나 가로 넘침은 없었다.
+- 브라우저 CSS viewport1440×900 및320×740px, DPR1에서 검증했다. IAB 일부 캡처는 기본1280×720px 상태를 담고 있으므로 비교는 실측 레이아웃과 읽을 수 있는 로고 영역 기준이다. 캡처는 .tools/branding-evidence/의 branding-desktop-light.png, branding-desktop-dark.png, branding-collapsed.png, branding-mobile-menu-dark.png, branding-mobile-light.png, branding-login-mobile-light.png이다.
+- 이미지 complete/naturalWidth, 제목, ICO/SVG favicon·Apple Touch·manifest head 연결을 확인했다. 실제 정적 자산10개는 HTTP200과 올바른 MIME 유형으로 응답한다. 브라우저 error/warn은 없다.
+- 새 테스트4개의 RED→GREEN을 확인했다. 전체73개, 프론트 프로덕션 빌드, git diff --check가 통과했고 독립 검토에 actionable finding은 없었다.
+- 남은 P0/P1/P2 또는 보류된 P3 항목은 없다. 실제 NAS 배포·브라우저 캐시 갱신·iOS/Android 홈 화면 설치는 검증하지 않았다. 개발용 빌드 누락503 안내는 백엔드 비변경 범위이다.
+- 검증이 끝나면 임시 미리보기는 종료해 다음 npm ci 빌드에 네이티브 모듈 잠금을 남기지 않는다.
+
+final result: passed

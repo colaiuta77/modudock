@@ -481,3 +481,24 @@ it("연결 표시가 없어도 서버 상태 조회 오류는 알린다", async 
   render(<App />);
   expect(await screen.findByRole("alert")).toHaveProperty("textContent", "상태 조회 실패");
 });
+
+it("제공한 가로 로고를 쓰고 접으면 심볼로 바꾸며 Go 브랜드를 표시하지 않는다", async () => {
+  serve();
+  render(<App />);
+  const brand = await screen.findByRole("button", { name: "ModuDock 개요" });
+  expect(within(brand).getByRole("img", { name: "ModuDock" }).getAttribute("src")).toBe("/branding/modudock-logo.svg");
+  expect(screen.queryByText("ModuDock Go")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "사이드바 접기" }));
+  expect(within(brand).getByRole("img", { name: "ModuDock" }).getAttribute("src")).toBe("/branding/modudock-symbol.svg");
+  await userEvent.click(screen.getByRole("button", { name: "메뉴 열기" }));
+  const mobile = within(await screen.findByRole("dialog")).getByRole("button", { name: "ModuDock 개요" });
+  expect(within(mobile).getByRole("img", { name: "ModuDock" }).getAttribute("src")).toBe("/branding/modudock-logo.svg");
+});
+
+it("로그인 화면에도 제공한 가로 로고와 ModuDock 이름을 사용한다", async () => {
+  vi.stubGlobal("fetch", async () => Response.json({ error: { code: "unauthorized", message: "로그인 필요" } }, { status: 401 }));
+  render(<App />);
+  const heading = await screen.findByRole("heading", { name: "ModuDock", level: 1 });
+  expect(within(heading).getByRole("img", { name: "ModuDock" }).getAttribute("src")).toBe("/branding/modudock-logo.svg");
+  expect(screen.queryByText("Go")).toBeNull();
+});

@@ -182,8 +182,9 @@ svg {
 .brand {
   flex-shrink: 0;
   display: flex;
-  align-items: center;
-  gap: 11px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
   width: 100%;
   padding: 0 8px 20px;
   border: 0;
@@ -191,40 +192,14 @@ svg {
   background: transparent;
   text-align: left;
 }
-.brand-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: var(--radius);
-  background: var(--primary);
-  color: var(--primary-foreground);
-  box-shadow: var(--shadow-primary);
-  flex-shrink: 0;
-}
-.brand-icon svg {
-  width: 23px;
-  height: 23px;
-}
-.brand strong {
-  font-size: 17px;
-  white-space: nowrap;
-  font-weight: 650;
-}
-.brand em {
-  font-style: normal;
-  font-size: 11px;
-  color: var(--primary);
-  background: var(--primary-soft);
-  padding: 2px 4px;
-  border-radius: 4px;
-}
+.brand-logo { display: block; width: 176px; max-width: 100%; height: 36px; object-fit: contain; object-position: left center; flex-shrink: 0; }
+.brand-symbol { width: 36px; object-position: center; }
+:root[data-theme="dark"] .brand-wordmark { background: #fff; padding: 4px 6px; border-radius: var(--radius); }
 .brand small {
   display: block;
   color: var(--muted-foreground);
   font-size: 10px;
-  margin-top: 2px;
+  padding-left: 40px;
   letter-spacing: 0.04em;
 }
 .sidebar-inner nav {
@@ -290,6 +265,7 @@ svg {
 }
 .is-collapsed .brand {
   justify-content: center;
+  align-items: center;
   padding: 0 0 20px;
 }
 .is-collapsed .nav-item {
@@ -936,13 +912,9 @@ progress::-moz-progress-bar {
   margin-bottom: 30px;
 }
 .login-brand h1 {
-  font-size: 25px;
-  letter-spacing: -0.04em;
+  line-height: 1;
 }
-.login-brand h1 span {
-  color: var(--primary);
-  font-weight: 400;
-}
+.login-logo { width: 300px; max-width: calc(100vw - 40px); height: 60px; object-position: center; }
 .login-card {
   width: 100%;
   max-width: 410px;
@@ -1023,7 +995,7 @@ progress::-moz-progress-bar {
   .header-start, .header-actions { gap: 4px; }
   .desktop-toggle { display: none; }
   .mobile-toggle { display: inline-flex; }
-  .header-brand { display: inline; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .header-brand { display: block; width: 110px; height: 26px; }
   .header-account { padding: 3px; }
   .header-account .account-copy { display: none; }
   .page {
