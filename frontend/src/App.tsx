@@ -11,7 +11,6 @@ import {
   Anchor,
   CalendarClock,
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
   CircleCheck,
   CircleAlert,
@@ -19,8 +18,8 @@ import {
   KeyRound,
   LayoutDashboard,
   ListTree,
-  LogOut,
-  Menu as MenuIcon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Puzzle,
   RefreshCw,
   ScrollText,
@@ -62,11 +61,13 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "./components/ui/sheet";
-import { UsersPage, TokensPage, MenusPage } from "./Settings";
+import { UsersPage, TokensPage, MenusPage, PasswordPage } from "./Settings";
 import { SecurityPage } from "./Security";
 import { passkeyBrowserSupport, PasskeyCancelled } from "./webauthn";
 import { RunsPage, SchedulesPage, LogsPage } from "./Operations";
 import { PluginsPage, PluginWorkspace } from "./Plugins";
+import { useDisplayPreferences } from "./display-preferences";
+import { AccountMenu, PreferencesPanel, ThemeMenu } from "./ConsoleControls";
 
 type NavItem = {
   id: string;
@@ -290,9 +291,6 @@ export default function App() {
     [revision, setRevision] = useState(0),
     [drawer, setDrawer] = useState(false),
     [settingsOpen, setSettingsOpen] = useState(true);
-  const [collapsed, setCollapsed] = useState(
-    () => localStorage.getItem("modudock-go-sidebar-collapsed") === "true",
-  );
   const [notice, setNotice] = useState<{
     message: string;
     error: boolean;
@@ -326,9 +324,6 @@ export default function App() {
       active = false;
     };
   }, []);
-  useEffect(() => {
-    localStorage.setItem("modudock-go-sidebar-collapsed", String(collapsed));
-  }, [collapsed]);
   useEffect(() => {
     const mq = window.matchMedia?.("(min-width: 768px)");
     const close = () => {
@@ -368,10 +363,10 @@ export default function App() {
     );
   return (
     <Console
+      key={user.id}
       user={user}
       view={view}
       revision={revision}
-      collapsed={collapsed}
       drawer={drawer}
       settingsOpen={settingsOpen}
       notice={notice}
@@ -382,7 +377,6 @@ export default function App() {
         setDrawer(false);
         setNotice(null);
       }}
-      onCollapse={() => setCollapsed((v) => !v)}
       onDrawer={setDrawer}
       onSettings={() => setSettingsOpen((v) => !v)}
       onDismiss={() => setNotice(null)}
@@ -404,14 +398,12 @@ function Console({
   user,
   view,
   revision,
-  collapsed,
   drawer,
   settingsOpen,
   notice,
   notify,
   changed,
   onNavigate,
-  onCollapse,
   onDrawer,
   onSettings,
   onDismiss,
@@ -421,20 +413,22 @@ function Console({
   user: User;
   view: string;
   revision: number;
-  collapsed: boolean;
   drawer: boolean;
   settingsOpen: boolean;
   notice: { message: string; error: boolean } | null;
   notify: Notify;
   changed: () => void;
   onNavigate: (view: string) => void;
-  onCollapse: () => void;
   onDrawer: (open: boolean) => void;
   onSettings: () => void;
   onDismiss: () => void;
   onSignedOut: () => void;
   onLogout: () => void;
 }) {
+  const display = useDisplayPreferences(user.id);
+  const { preferences, update } = display;
+  const { collapsed } = preferences;
+  const offcanvas = collapsed && preferences.collapseMode === "offcanvas";
   const status = useLoad<Status>("/status", revision),
     menus = useLoad<List<Menu>>("/menus", revision);
   const allowed = settings.filter(
@@ -447,6 +441,7 @@ function Console({
     (m) => view === `plugin:${m.plugin_id}:${m.id}`,
   );
   const title =
+    (view === "password" ? "비밀번호 변경" : "") ||
     pluginMenu?.title ||
     [...navigation, ...settings].find((n) => n.id === view)?.title ||
     "플러그인";
@@ -512,33 +507,7 @@ function Console({
           {status.error ? <CircleAlert size={16} /> : <CircleCheck size={16} />}
           <span>{status.error ? "연결 확인 필요" : "연결됨"}</span>
         </div>
-        {(!collapsed || mobile) && (
-          <div className="account">
-            <strong>{user.username}</strong>
-            <span>
-              {user.role === "admin"
-                ? "관리자"
-                : user.role === "operator"
-                  ? "운영자"
-                  : "조회자"}
-            </span>
-          </div>
-        )}
-        {!mobile && (
-          <button
-            className="nav-item"
-            onClick={onCollapse}
-            aria-label={collapsed ? "사이드바 펼치기" : "사이드바 접기"}
-            title={collapsed ? "사이드바 펼치기" : "사이드바 접기"}
-          >
-            {collapsed ? <ChevronRight /> : <ChevronLeft />}
-            {!collapsed && <span>사이드바 접기</span>}
-          </button>
-        )}
-        <button className="nav-item" onClick={onLogout} title="로그아웃">
-          <LogOut />
-          {(!collapsed || mobile) && <span>로그아웃</span>}
-        </button>
+        <AccountMenu user={user} sidebar mobile={mobile} compact={collapsed && !mobile} onPassword={() => onNavigate("password")} onLogout={onLogout} />
       </div>
     </div>
   );
@@ -560,14 +529,25 @@ function Console({
   }
   const props = { user, notify, changed };
   return (
-    <div className={`app-shell ${collapsed ? "is-collapsed" : ""}`}>
-      <aside className="desktop-sidebar">{nav()}</aside>
+    <div className={`app-shell ${collapsed ? "is-collapsed" : ""}`}
+      data-page-layout={preferences.pageLayout} data-navbar={preferences.navbar}
+      data-sidebar-style={preferences.sidebarStyle} data-collapse-mode={preferences.collapseMode}>
+      <aside className="desktop-sidebar" id="desktop-navigation" hidden={offcanvas}>{nav()}</aside>
       <div className="app-main">
-        <header className="mobile-header">
+        <header className="console-header">
+          <div className="console-header-inner">
+          <div className="header-start">
+          <Button className="desktop-toggle" size="icon" variant="ghost"
+            aria-label={collapsed ? "사이드바 펼치기" : "사이드바 접기"}
+            title={collapsed ? "사이드바 펼치기" : "사이드바 접기"}
+            aria-expanded={!collapsed} aria-controls="desktop-navigation"
+            onClick={() => update({ collapsed: !collapsed })}>
+            {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+          </Button>
           <Sheet open={drawer} onOpenChange={onDrawer}>
             <SheetTrigger asChild>
-              <Button size="icon" variant="ghost" aria-label="메뉴 열기">
-                <MenuIcon />
+              <Button className="mobile-toggle" size="icon" variant="ghost" aria-label="메뉴 열기" title="메뉴 열기">
+                <PanelLeftOpen />
               </Button>
             </SheetTrigger>
             <SheetContent side="left" className="mobile-sidebar">
@@ -578,7 +558,14 @@ function Console({
               {nav(true)}
             </SheetContent>
           </Sheet>
-          <strong>ModuDock Go</strong>
+          <span className="header-brand">ModuDock Go</span>
+          </div>
+          <div className="header-actions">
+            <PreferencesPanel {...display} />
+            <ThemeMenu preferences={preferences} update={update} />
+            <AccountMenu user={user} onPassword={() => onNavigate("password")} onLogout={onLogout} />
+          </div>
+          </div>
         </header>
         <main className="page">
           <header className="page-header">
@@ -712,6 +699,7 @@ function Console({
               onSignedOut={onSignedOut}
             />
           )}{" "}
+          {view === "password" && <PasswordPage {...props} onSignedOut={onSignedOut} />}
           {view.startsWith("plugin:") && (
             <PluginWorkspace
               key={view}

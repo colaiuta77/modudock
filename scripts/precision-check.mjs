@@ -96,7 +96,8 @@ try {
   await page.getByRole('button',{name:'저장 확인 후 닫기'}).click();
   assert.equal(await page.getByText('ABCDE-FGHIJ-KLMNO-PQRST-UVWX0').count(),0);
   await page.setViewportSize({width:1440,height:1000});
-  await page.getByRole('button',{name:'로그아웃',exact:true}).click();
+  await page.getByRole('button',{name:'상단 계정 메뉴',exact:true}).click();
+  await page.getByRole('menuitem',{name:'로그아웃',exact:true}).click();
   await page.setViewportSize({width:390,height:844});
   await page.getByLabel('사용자 이름').fill('precision-admin');
   await page.getByLabel('비밀번호',{exact:true}).fill('fixture-password');

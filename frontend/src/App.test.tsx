@@ -136,7 +136,7 @@ it("사이드바 접기 상태를 재접속에도 보존한다", async () => {
   await userEvent.click(
     await screen.findByRole("button", { name: "사이드바 접기" }),
   );
-  expect(localStorage.getItem("modudock-go-sidebar-collapsed")).toBe("true");
+  expect(JSON.parse(localStorage.getItem("modudock-go-display:u")!).collapsed).toBe(true);
   view.unmount();
   render(<App />);
   expect(
@@ -193,6 +193,18 @@ it("모바일 메뉴에서 이동하면 서랍이 닫힌다", async () => {
   expect(
     screen.getByRole("heading", { name: "작업 이력", level: 1 }),
   ).toBeTruthy();
+});
+
+it("모바일 서랍의 계정 메뉴는 화면 안에 머물도록 위쪽에서 연다", async () => {
+  serve();
+  render(<App />);
+  await screen.findByRole("heading", { name: "개요" });
+  await userEvent.click(screen.getByRole("button", { name: "메뉴 열기" }));
+  await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "사이드바 계정 메뉴" }));
+  expect((await screen.findByRole("menu")).getAttribute("data-side")).toBe("top");
+  await userEvent.keyboard("{Escape}");
+  expect(screen.getByRole("dialog")).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "사이드바 계정 메뉴" }));
 });
 
 it.each(["admin", "operator"])(
@@ -349,7 +361,71 @@ it("이미 만료된 세션의 로그아웃 401도 로그인 화면으로 돌아
   );
   render(<App />);
   await userEvent.click(
-    await screen.findByRole("button", { name: "로그아웃" }),
+    await screen.findByRole("button", { name: "상단 계정 메뉴" }),
   );
+  await userEvent.click(await screen.findByRole("menuitem", { name: "로그아웃" }));
   expect(await screen.findByRole("button", { name: "로그인" })).toBeTruthy();
+});
+
+it.each(["사이드바 계정 메뉴", "상단 계정 메뉴"])("%s에서 비밀번호 화면으로 이동하며 로그인은 유지한다", async (name) => {
+  serve();
+  render(<App />);
+  const trigger = await screen.findByRole("button", { name });
+  trigger.focus();
+  await userEvent.keyboard("{Enter}");
+  await userEvent.click(await screen.findByRole("menuitem", { name: "비밀번호 변경" }));
+  expect(await screen.findByRole("heading", { name: "비밀번호 변경", level: 1 })).toBeTruthy();
+  expect(screen.getByLabelText("현재 비밀번호")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "로그인" })).toBeNull();
+});
+
+it("계정 메뉴의 비밀번호 변경도 기존 세션 폐기 정책을 사용한다", async () => {
+  let submitted: unknown;
+  serve("admin", (path, init) => {
+    if (path.endsWith("/auth/password")) {
+      submitted = JSON.parse(String(init?.body));
+      return Response.json({ ok: true });
+    }
+  });
+  render(<App />);
+  await userEvent.click(await screen.findByRole("button", { name: "상단 계정 메뉴" }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: "비밀번호 변경" }));
+  await userEvent.type(screen.getByLabelText("현재 비밀번호"), "old-password");
+  await userEvent.type(screen.getByLabelText("새 비밀번호", { exact: true }), "new-password-123");
+  await userEvent.type(screen.getByLabelText("새 비밀번호 확인"), "new-password-123");
+  await userEvent.click(screen.getByRole("button", { name: "비밀번호 변경" }));
+  expect(await screen.findByRole("button", { name: "로그인" })).toBeTruthy();
+  expect(submitted).toEqual({ current_password: "old-password", new_password: "new-password-123" });
+});
+
+it("표시 설정이 레이아웃에 반영되고 초기화하면 숨긴 메뉴를 복원한다", async () => {
+  serve();
+  render(<App />);
+  await userEvent.click(await screen.findByRole("button", { name: "화면 설정" }));
+  const panel = await screen.findByRole("dialog", { name: "표시 설정" });
+  for (const label of ["다크", "전체 너비", "스크롤", "플로팅", "오프캔버스"])
+    await userEvent.click(within(panel).getByRole("radio", { name: label }));
+  const shell = document.querySelector(".app-shell") as HTMLElement;
+  expect(document.documentElement.dataset.theme).toBe("dark");
+  expect(shell.dataset).toMatchObject({ pageLayout: "full", navbar: "scroll", sidebarStyle: "floating", collapseMode: "offcanvas" });
+  await userEvent.click(within(panel).getByRole("button", { name: "표시 설정 닫기" }));
+  await userEvent.click(screen.getByRole("button", { name: "사이드바 접기" }));
+  expect(screen.queryByRole("navigation", { name: "주 내비게이션" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "화면 설정" }));
+  await userEvent.click(await screen.findByRole("button", { name: "기본값 복원" }));
+  expect(shell.dataset).toMatchObject({ pageLayout: "centered", navbar: "sticky", sidebarStyle: "sidebar", collapseMode: "icon" });
+  expect(screen.getByRole("navigation", { name: "주 내비게이션" })).toBeTruthy();
+});
+
+it("상단 테마 메뉴와 표시 설정은 같은 값을 사용하고 Escape로 포커스를 돌려준다", async () => {
+  serve();
+  render(<App />);
+  const trigger = await screen.findByRole("button", { name: "테마 선택" });
+  await userEvent.click(trigger);
+  await userEvent.click(await screen.findByRole("menuitemradio", { name: "다크" }));
+  expect(document.documentElement.dataset.theme).toBe("dark");
+  await userEvent.click(screen.getByRole("button", { name: "화면 설정" }));
+  expect((await screen.findByRole("radio", { name: "다크" })).getAttribute("aria-checked")).toBe("true");
+  await userEvent.keyboard("{Escape}");
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "화면 설정" })));
 });
