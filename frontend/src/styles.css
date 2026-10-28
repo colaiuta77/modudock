@@ -268,18 +268,6 @@ svg {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.nav-child {
-  padding-left: 20px;
-  font-size: 12px;
-}
-.nav-chevron {
-  margin-left: auto;
-  width: 14px !important;
-  transition: transform 0.15s;
-}
-.nav-chevron.rotated {
-  transform: rotate(-90deg);
-}
 .nav-label {
   padding: 20px 12px 6px;
   font-size: 10px;
@@ -300,17 +288,6 @@ svg {
   flex-direction: column;
   gap: 8px;
 }
-.connection {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  color: var(--success);
-  font-size: 11px;
-  padding: 0 12px;
-}
-.connection.bad {
-  color: var(--warning);
-}
 .is-collapsed .brand {
   justify-content: center;
   padding: 0 0 20px;
@@ -318,13 +295,6 @@ svg {
 .is-collapsed .nav-item {
   justify-content: center;
   padding: 10px;
-}
-.is-collapsed .connection {
-  justify-content: center;
-  padding: 0;
-}
-.is-collapsed .connection span {
-  display: none;
 }
 .app-main {
   margin-left: calc(var(--sidebar) + var(--sidebar-gap) * 2);
@@ -358,6 +328,8 @@ svg {
 .page-footer {
   display: flex;
   justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
   padding: 18px 36px;
   border-top: 1px solid var(--border);
@@ -367,6 +339,23 @@ svg {
 .page-footer a {
   color: inherit;
 }
+.footer-links {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 14px;
+  min-width: 0;
+  margin-left: auto;
+}
+.footer-source { display: inline-flex; align-items: center; justify-content: center; padding: 4px; border-radius: var(--radius); }
+.footer-source:hover { color: var(--foreground); background: var(--accent); }
+.footer-github { width: 18px; height: 18px; }
+:root[data-theme="dark"] .footer-github { filter: invert(1); }
+.footer-version { max-width: 180px; overflow-wrap: anywhere; }
+.settings-page { min-width: 0; gap: 24px; }
+.settings-page > [data-slot="tabs-list"] { height: auto; }
+.settings-page > [data-slot="tabs-list"] > [data-slot="tabs-trigger"] { height: 32px; }
 .console-header {
   background: var(--background);
   border-bottom: 1px solid var(--border);
@@ -1162,13 +1151,6 @@ progress::-moz-progress-bar {
   .is-collapsed .mobile-sidebar .nav-item {
     justify-content: flex-start;
     padding: 9px 12px;
-  }
-  .is-collapsed .mobile-sidebar .connection {
-    justify-content: flex-start;
-    padding: 0 12px;
-  }
-  .is-collapsed .mobile-sidebar .connection span {
-    display: inline;
   }
   .is-collapsed .mobile-sidebar .brand {
     padding-left: 8px;

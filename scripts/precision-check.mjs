@@ -43,14 +43,17 @@ await page.route('**/api/v1/**', async route => {
 });
 async function noOverflow(label) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${label}: horizontal overflow`);
+  assert.equal(await page.locator('.settings-page [role="tab"]').evaluateAll(tabs => tabs.some(tab => tab.clientHeight < parseFloat(getComputedStyle(tab).lineHeight))), false, `${label}: settings tab text clipped`);
 }
 async function capture(name) { await noOverflow(name); await page.screenshot({ path: fileURLToPath(new URL(`${name}.png`, output)), fullPage: true }); }
 async function navigate(name, mobile) {
   if (mobile) await page.getByRole('button', { name: '메뉴 열기', exact: true }).click();
   const nav = page.getByRole('navigation', { name: mobile ? '모바일 내비게이션' : '주 내비게이션' });
-  await nav.getByRole('button', { name, exact: true }).click();
-  await page.getByRole('heading', {name, exact:true, level:1}).waitFor();
+  const setting = ['계정 보안','플러그인','스케줄','사용자 계정','API 토큰','메뉴 편집','전체 로그'].includes(name);
+  await nav.getByRole('button', { name: setting ? '설정' : name, exact: true }).click();
   if (mobile) await page.getByRole('dialog').waitFor({ state:'hidden' });
+  if (setting) await page.getByRole('tablist', {name:'설정 메뉴'}).getByRole('tab', {name,exact:true}).click();
+  await page.getByRole('heading', {name:setting ? '설정' : name, exact:true, level:1}).waitFor();
 }
 try {
   await page.goto('http://127.0.0.1:17441');
@@ -86,7 +89,7 @@ try {
   await page.getByRole('button',{name:'인증 및 활성화'}).click();
   await page.getByText('ABCDE-FGHIJ-KLMNO-PQRST-UVWX0').waitFor();
   await capture('mobile-recovery');
-  await page.getByRole('heading',{name:'계정 보안',exact:true,level:1}).waitFor();
+  await page.getByRole('heading',{name:'설정',exact:true,level:1}).waitFor();
   await page.getByText('복구 코드 10개 남음').waitFor();
   await page.setViewportSize({width:1440,height:1000});
   await capture('desktop-recovery-inline');

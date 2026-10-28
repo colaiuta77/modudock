@@ -62,3 +62,57 @@
 - [x] 전체 테스트·빌드·독립 검토.
 
 final result: passed
+
+---
+
+# 추가 검증. 설정 가로 탭·연결 표시 제거·푸터 정리
+
+## Findings와 비교 이력
+
+- [P2, 해결됨] 좁은 화면의 설정 탭에 가로 스크롤바가 나타나면 기본36px 목록 안에서 버튼 높이가13px로 줄어21px line-height의 글자가 잘렸다. 설정 목록만 height:auto, 버튼 height32px로 지정했다. 같은320×740 CSS px 화면에서 목록55px, 버튼32px, 모든 탭의 clientHeight≥lineHeight, 본문 가로 넘침 없음으로 재검증했다.
+- 남은 P0/P1/P2 또는 보류된 P3 항목은 없다. SFPanel의 브랜드·폰트·카드 모양·보안 카드 순서를 복사하지 않고 기존 Precision과 기능을 유지하는 것은 요청 범위에 따른 차이이다.
+
+## 비교 대상과 캡처
+
+- Source visual truth. `C:/Users/JSH/AppData/Local/Temp/codex-clipboard-0fe5e4f1-373c-482d-a336-576bbf2f4f27.png`(706×638px)의 설정 페이지와 가로 메뉴 구조, `codex-clipboard-fe34b079-5c3d-4d7b-82ad-9b1440fc4a44.png`(2549×139px)의 기존 푸터, 연결 표시·설정 하위 메뉴의 나머지 첨부 이미지이다.
+- 푸터·사이드바 원본은 변경 전 상태이다. 이를 그대로 복제하는 것이 아니라 사용자의 삭제·재배치 요청을 비교 기준으로 적용했다.
+- 구현 캡처는 `.tools/settings-navigation-evidence/`에 저장했다. 전체 계정 보안은 `settings-navigation-desktop-final.png`(1425×1531px), 탭·사이드바·푸터를 한 화면에서 확인하는 상태는 `settings-navigation-overview.png`(1440×1000px)이다.
+- 상세·반응형 캡처는 `settings-navigation-mobile.png`, `settings-footer-mobile.png`, `settings-footer-mobile-dark.png`이다. 원본 설정/푸터와 구현 이미지를 같은 도구 입력에 함께 열어 전체 구조 및 읽을 수 있는 탭·계정·푸터 영역을 비교했다. 모바일 푸터는320px 화면에서 별도로 확대 없이 확인했다.
+- CSS viewport는1440×1000, 320×740, 390×844, 768×844px이며 devicePixelRatio는1이다. 원본은 영역 캡처여서 원래 viewport/DPR은 알 수 없다. IAB 전체 페이지 캡처는 viewport와 픽셀 크기가 일부 다르므로 리샘플링이나 픽셀 일치율 없이 구조·가독성 기준으로 평가했다.
+
+## Fidelity Surface
+
+- 폰트. 기존 Precision 글꼴과 크기·굵기 위계를 유지했다. 새 탭은14px/21px 글자이며 고정32px 버튼 안에서 잘리지 않는다. 역할과 푸터는 기존 보조 텍스트 위계를 따른다.
+- 간격·배치. 설정 버튼 하나만 사이드바에 남기고 본문 H1 설정 아래에 가로 탭을 배치했다. 기존 화면과 탭 간격24px, 좁은 화면은 목록 내부 스크롤이며 페이지 전체는 넘치지 않는다. 연결 표시와 관련 빈 공간·접기용 화살표는 제거했다.
+- 색상·토큰. 기존 Precision의 muted/background/foreground 및 활성 탭 그림자를 그대로 사용했다. 다크에서도 포커스·탭·푸터 텍스트와 아이콘을 확인했다. 자동 색 대비 검사는 수행하지 않았다.
+- 이미지·아이콘. GitHub 공식 Octicons mark-github-16.svg 한 개를 로컬 자산으로 사용했다. 실제 이미지 naturalWidth16을 확인했고 다크에서는 invert(1)로 흰 아이콘을 표시한다. 새 폰트·이미지 생성·패키지·CDN은 없다. MIT 고지는 기존 notices 생성기에 포함했다.
+- 문구. 라이선스, 접근성 이름 GitHub 소스 코드, /status에서 받은 현재 버전을 순서대로 제공한다. 설정 탭 이름은 기존 기능 이름을 유지한다.
+
+## 기능·접근성 검증
+
+- 관리자7개, 운영자3개, 조회자1개 탭과 기존403/401 처리, 보안 설정의 로그인 유지, 비밀번호 변경의 기존 로그아웃 정책을 테스트했다.
+- 기본 계정 보안 진입, ArrowRight/Home/End 키보드 이동, 활성 탭/tabpanel 연결, 비활성 화면 언마운트를 확인했다. 모바일 마지막 탭 선택 시 목록 scrollLeft293px로 이동하고 선택한 탭이 화면 안에 보였다.
+- 모바일 설정 진입은 Sheet를 닫는다. 기존 바로가기와 플러그인 자체 탭은 유지했다.
+- 320/390/768px의 scrollWidth는 각각305/375/753px로 viewport보다 작았다. 수정 후 모든 설정 탭의 글자 높이가 확보됐다.
+- 320px 푸터는 라이선스 x109.94–186.34, GitHub x200.34–226.34, 버전 x240.34–289px 순으로305px 본문 안에 배치됐다. 다크의 GitHub 아이콘과 버전도 보였다.
+- 연결 상태 표시는 없지만 상태 조회 오류 ErrorBox는 유지하고 테스트했다. 버전은 package.json 대신 /status.version을 사용한다.
+- 브라우저 error/warn 조회 결과는 빈 배열이다. 실제 사용자 계정·비밀번호·MFA 설정은 변경하지 않았다.
+
+## 실행한 검증과 제한
+
+- `npm --prefix frontend test`. 8개 파일,69개 테스트 통과.
+- `npm --prefix frontend run build`. TypeScript와 Vite 프로덕션 빌드 통과.
+- `node scripts/notices.mjs`. 280개 섹션 생성, GitHub Octicons MIT 고지 포함 확인.
+- `node --check scripts/precision-check.mjs`, `git diff --check`. 통과.
+- 독립 읽기 전용 코드 검토에서 회귀·보안·요구사항 위반을 발견하지 못했다. 실제 화면 검증은 주 작업자가 수행했다.
+- Playwright CLI 스크립트는 실행하지 않았다. 같은 브라우저 기하·키보드 검사는 in-app browser에서 수행했고 스크립트의 구문만 검사했다. NAS 배포·새 Linux 실행파일/이미지 빌드는 수행하지 않았다.
+
+## Implementation Checklist
+
+- [x] 연결 표시와 설정 하위 메뉴 제거.
+- [x] 기존 Precision 가로 탭 및 권한·기능 보존.
+- [x] 푸터 라이선스/GitHub/버전과 라이선스 고지.
+- [x] 모바일 잘림 수정 후 재캡처·비교.
+- [x] 전체 테스트·빌드·독립 검토.
+
+final result: passed

@@ -65,6 +65,8 @@ function serve(
     if (response) return response;
     if (path.endsWith("/auth/me"))
       return Response.json({ user: { ...admin, role }, csrf_token: "csrf" });
+    if (path.endsWith("/auth/security"))
+      return Response.json({ totp_enabled: false, recovery_codes_remaining: 0, passkeys: [], passkey_available: false, passkey_reason: "" });
     if (path.endsWith("/status"))
       return Response.json({
         version: "dev",
@@ -77,6 +79,10 @@ function serve(
       });
     return Response.json({ items: [], total: 0 });
   });
+}
+async function openSettingsTab(name: string) {
+  await userEvent.click(await screen.findByRole("button", { name: "설정" }));
+  await userEvent.click(await screen.findByRole("tab", { name }));
 }
 it("보안 변경 후 설정 화면에서 복구 코드를 저장하고 로그인을 유지한다", async () => {
   serve("admin", (path) =>
@@ -105,9 +111,7 @@ it("보안 변경 후 설정 화면에서 복구 코드를 저장하고 로그�
             : undefined,
   );
   render(<App />);
-  await userEvent.click(
-    await screen.findByRole("button", { name: "계정 보안" }),
-  );
+  await openSettingsTab("계정 보안");
   await userEvent.click(
     await screen.findByRole("button", { name: "2FA 설정" }),
   );
@@ -127,7 +131,7 @@ it("보안 변경 후 설정 화면에서 복구 코드를 저장하고 로그�
   await userEvent.click(
     screen.getByRole("button", { name: "저장 확인 후 닫기" }),
   );
-  expect(screen.getByRole("heading", { name: "계정 보안" })).toBeTruthy();
+  expect(screen.getByRole("tab", { name: "계정 보안" }).getAttribute("aria-selected")).toBe("true");
   expect(screen.queryByText("ONE-TIME-RECOVERY")).toBeNull();
 });
 it("사이드바 접기 상태를 재접속에도 보존한다", async () => {
@@ -147,8 +151,10 @@ it("조회자에게 관리 기능을 노출하지 않는다", async () => {
   serve("viewer");
   render(<App />);
   await screen.findByRole("heading", { name: "개요" });
-  expect(screen.queryByRole("button", { name: "사용자 계정" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "API 토큰" })).toBeNull();
+  await openSettingsTab("계정 보안");
+  expect(screen.queryByRole("tab", { name: "사용자 계정" })).toBeNull();
+  expect(screen.queryByRole("tab", { name: "API 토큰" })).toBeNull();
+  expect(screen.getAllByRole("tab")).toHaveLength(1);
   expect(
     within(screen.getByRole("navigation", { name: "주 내비게이션" })).getByRole(
       "button",
@@ -254,12 +260,7 @@ it.each(["admin", "operator"])(
       }
     });
     render(<App />);
-    const nav = await screen.findByRole("navigation", {
-      name: "주 내비게이션",
-    });
-    await userEvent.click(
-      within(nav).getByRole("button", { name: "플러그인" }),
-    );
+    await openSettingsTab("플러그인");
     if (role === "operator") {
       expect(
         screen.queryByRole("heading", { name: "GitHub에서 설치" }),
@@ -339,10 +340,7 @@ it("권한 거부 403은 로그인 상태를 유지하고 오류를 표시한다
       : undefined,
   );
   render(<App />);
-  const nav = await screen.findByRole("navigation", { name: "주 내비게이션" });
-  await userEvent.click(
-    within(nav).getByRole("button", { name: "사용자 계정" }),
-  );
+  await openSettingsTab("사용자 계정");
   expect(await screen.findByRole("alert")).toHaveProperty(
     "textContent",
     "권한이 없습니다.",
@@ -428,4 +426,58 @@ it("상단 테마 메뉴와 표시 설정은 같은 값을 사용하고 Escape�
   expect((await screen.findByRole("radio", { name: "다크" })).getAttribute("aria-checked")).toBe("true");
   await userEvent.keyboard("{Escape}");
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "화면 설정" })));
+});
+
+it("사이드바 연결 표시를 제거하고 푸터에 라이선스·GitHub·서버 버전을 표시한다", async () => {
+  serve();
+  render(<App />);
+  await screen.findByRole("heading", { name: "개요" });
+  expect(screen.queryByText("연결됨")).toBeNull();
+  const footer = screen.getByRole("contentinfo");
+  expect(within(footer).getAllByRole("link").map(link => link.getAttribute("href"))).toEqual(["/third-party-notices.txt", "https://github.com/colaiuta77/modudock"]);
+  expect(within(footer).getByRole("link", { name: "GitHub 소스 코드" })).toBeTruthy();
+  expect(await within(footer).findByText("버전 dev")).toBeTruthy();
+  expect(within(footer).queryByText("소스 코드")).toBeNull();
+});
+
+it("설정은 하위 메뉴 없이 가로 탭을 열고 키보드로 화면을 전환한다", async () => {
+  serve();
+  render(<App />);
+  const nav = await screen.findByRole("navigation", { name: "주 내비게이션" });
+  expect(within(nav).queryByRole("button", { name: "플러그인" })).toBeNull();
+  await userEvent.click(within(nav).getByRole("button", { name: "설정" }));
+  expect(await screen.findByRole("heading", { name: "설정", level: 1 })).toBeTruthy();
+  const tabs = screen.getByRole("tablist", { name: "설정 메뉴" });
+  const account = within(tabs).getByRole("tab", { name: "계정 보안" });
+  expect(account.getAttribute("aria-selected")).toBe("true");
+  expect(screen.getByRole("tabpanel", { name: "계정 보안" })).toBeTruthy();
+  account.focus();
+  await userEvent.keyboard("{ArrowRight}");
+  expect(within(tabs).getByRole("tab", { name: "플러그인" }).getAttribute("aria-selected")).toBe("true");
+  expect(await screen.findByRole("tabpanel", { name: "플러그인" })).toBeTruthy();
+  expect(screen.queryByRole("tabpanel", { name: "계정 보안" })).toBeNull();
+  expect(within(nav).getByRole("button", { name: "설정" }).getAttribute("aria-current")).toBe("page");
+});
+
+it("운영자는 계정 보안·플러그인·스케줄 탭만 사용할 수 있다", async () => {
+  serve("operator");
+  render(<App />);
+  await openSettingsTab("계정 보안");
+  expect(screen.getAllByRole("tab").map(tab => tab.textContent)).toEqual(["계정 보안", "플러그인", "스케줄"]);
+});
+
+it("모바일 설정 진입은 서랍을 닫고 페이지 탭을 표시한다", async () => {
+  serve();
+  render(<App />);
+  await screen.findByRole("heading", { name: "개요" });
+  await userEvent.click(screen.getByRole("button", { name: "메뉴 열기" }));
+  await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "설정" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(screen.getByRole("tablist", { name: "설정 메뉴" })).toBeTruthy();
+});
+
+it("연결 표시가 없어도 서버 상태 조회 오류는 알린다", async () => {
+  serve("admin", path => path.endsWith("/status") ? Response.json({ error: { code: "internal", message: "상태 조회 실패" } }, { status: 500 }) : undefined);
+  render(<App />);
+  expect(await screen.findByRole("alert")).toHaveProperty("textContent", "상태 조회 실패");
 });

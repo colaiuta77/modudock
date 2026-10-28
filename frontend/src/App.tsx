@@ -10,10 +10,8 @@ import {
   Activity,
   Anchor,
   CalendarClock,
-  ChevronDown,
   ChevronRight,
   CircleCheck,
-  CircleAlert,
   History,
   KeyRound,
   LayoutDashboard,
@@ -53,6 +51,7 @@ import {
 import { Button } from "./components/ui/button";
 import { Card } from "./components/ui/card";
 import { Input } from "./components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/ui/tabs";
 import {
   Sheet,
   SheetContent,
@@ -81,13 +80,13 @@ const navigation: NavItem[] = [
   { id: "runs", title: "작업 이력", icon: History },
 ];
 const settings: NavItem[] = [
+  { id: "security", title: "계정 보안", icon: ShieldCheck },
   { id: "plugins", title: "플러그인", icon: Puzzle, operator: true },
   { id: "schedules", title: "스케줄", icon: CalendarClock, operator: true },
   { id: "users", title: "사용자 계정", icon: Users, admin: true },
   { id: "tokens", title: "API 토큰", icon: KeyRound, admin: true },
   { id: "menus", title: "메뉴 편집", icon: ListTree, admin: true },
   { id: "logs", title: "전체 로그", icon: ScrollText, admin: true },
-  { id: "security", title: "계정 보안", icon: ShieldCheck },
 ];
 const menuIcons: Record<string, LucideIcon> = {
   puzzle: Puzzle,
@@ -289,8 +288,7 @@ export default function App() {
     [checking, setChecking] = useState(true),
     [view, setView] = useState("overview"),
     [revision, setRevision] = useState(0),
-    [drawer, setDrawer] = useState(false),
-    [settingsOpen, setSettingsOpen] = useState(true);
+    [drawer, setDrawer] = useState(false);
   const [notice, setNotice] = useState<{
     message: string;
     error: boolean;
@@ -368,7 +366,6 @@ export default function App() {
       view={view}
       revision={revision}
       drawer={drawer}
-      settingsOpen={settingsOpen}
       notice={notice}
       notify={notify}
       changed={changed}
@@ -378,7 +375,6 @@ export default function App() {
         setNotice(null);
       }}
       onDrawer={setDrawer}
-      onSettings={() => setSettingsOpen((v) => !v)}
       onDismiss={() => setNotice(null)}
       onSignedOut={() => {
         setUser(null);
@@ -399,13 +395,11 @@ function Console({
   view,
   revision,
   drawer,
-  settingsOpen,
   notice,
   notify,
   changed,
   onNavigate,
   onDrawer,
-  onSettings,
   onDismiss,
   onSignedOut,
   onLogout,
@@ -414,13 +408,11 @@ function Console({
   view: string;
   revision: number;
   drawer: boolean;
-  settingsOpen: boolean;
   notice: { message: string; error: boolean } | null;
   notify: Notify;
   changed: () => void;
   onNavigate: (view: string) => void;
   onDrawer: (open: boolean) => void;
-  onSettings: () => void;
   onDismiss: () => void;
   onSignedOut: () => void;
   onLogout: () => void;
@@ -437,10 +429,12 @@ function Console({
       (!item.operator || user.role !== "viewer"),
   );
   const pluginMenus = menus.data?.items.filter((m) => m.enabled) || [];
+  const isSettings = allowed.some(item => item.id === view);
   const pluginMenu = pluginMenus.find(
     (m) => view === `plugin:${m.plugin_id}:${m.id}`,
   );
   const title =
+    (isSettings ? "설정" : "") ||
     (view === "password" ? "비밀번호 변경" : "") ||
     pluginMenu?.title ||
     [...navigation, ...settings].find((n) => n.id === view)?.title ||
@@ -484,43 +478,24 @@ function Console({
           </>
         )}
         <div className="nav-divider" />
-        <button
-          className="nav-item"
-          onClick={onSettings}
-          title="설정"
-          aria-expanded={settingsOpen}
-        >
-          <Settings />
-          {(!collapsed || mobile) && (
-            <>
-              <span>설정</span>
-              <ChevronDown
-                className={`nav-chevron ${settingsOpen ? "" : "rotated"}`}
-              />
-            </>
-          )}
-        </button>
-        {settingsOpen && allowed.map((item) => navButton(item, mobile, true))}
+        {navButton({ id: "settings", title: "설정", icon: Settings }, mobile)}
       </nav>
       <div className="sidebar-bottom">
-        <div className={`connection ${status.error ? "bad" : ""}`}>
-          {status.error ? <CircleAlert size={16} /> : <CircleCheck size={16} />}
-          <span>{status.error ? "연결 확인 필요" : "연결됨"}</span>
-        </div>
         <AccountMenu user={user} sidebar mobile={mobile} compact={collapsed && !mobile} onPassword={() => onNavigate("password")} onLogout={onLogout} />
       </div>
     </div>
   );
-  function navButton(item: NavItem, mobile: boolean, child = false) {
+  function navButton(item: NavItem, mobile: boolean) {
     const Icon = item.icon;
+    const selected = item.id === "settings" ? isSettings : view === item.id;
     return (
       <button
         key={item.id}
-        className={`nav-item ${view === item.id ? "selected" : ""} ${child ? "nav-child" : ""}`}
-        aria-current={view === item.id ? "page" : undefined}
+        className={`nav-item ${selected ? "selected" : ""}`}
+        aria-current={selected ? "page" : undefined}
         aria-label={item.title}
         title={item.title}
-        onClick={() => onNavigate(item.id)}
+        onClick={() => onNavigate(item.id === "settings" ? "security" : item.id)}
       >
         <Icon />
         {(!collapsed || mobile) && <span>{item.title}</span>}
@@ -673,32 +648,34 @@ function Console({
             </>
           )}
           {view === "runs" && <RunsPage {...props} revision={revision} />}{" "}
-          {view === "plugins" && user.role !== "viewer" && (
-            <PluginsPage
-              {...props}
-              onOpenWorkspace={(pluginId) => onNavigate(`plugin:${pluginId}`)}
-            />
-          )}{" "}
-          {view === "schedules" && user.role !== "viewer" && (
-            <SchedulesPage {...props} />
-          )}{" "}
-          {view === "users" && user.role === "admin" && (
-            <UsersPage {...props} />
-          )}{" "}
-          {view === "tokens" && user.role === "admin" && (
-            <TokensPage {...props} />
-          )}{" "}
-          {view === "menus" && user.role === "admin" && (
-            <MenusPage {...props} />
-          )}{" "}
-          {view === "logs" && user.role === "admin" && <LogsPage {...props} />}{" "}
-          {view === "security" && (
-            <SecurityPage
-              key={user.id}
-              {...props}
-              onSignedOut={onSignedOut}
-            />
-          )}{" "}
+          {isSettings && (
+            <Tabs className="settings-page" value={view} onValueChange={onNavigate}>
+              <TabsList aria-label="설정 메뉴">
+                {allowed.map(item => (
+                  <TabsTrigger key={item.id} value={item.id}>{item.title}</TabsTrigger>
+                ))}
+              </TabsList>
+              <TabsContent value="security">
+                <SecurityPage key={user.id} {...props} onSignedOut={onSignedOut} />
+              </TabsContent>
+              {user.role !== "viewer" && (
+                <>
+                  <TabsContent value="plugins">
+                    <PluginsPage {...props} onOpenWorkspace={pluginId => onNavigate(`plugin:${pluginId}`)} />
+                  </TabsContent>
+                  <TabsContent value="schedules"><SchedulesPage {...props} /></TabsContent>
+                </>
+              )}
+              {user.role === "admin" && (
+                <>
+                  <TabsContent value="users"><UsersPage {...props} /></TabsContent>
+                  <TabsContent value="tokens"><TokensPage {...props} /></TabsContent>
+                  <TabsContent value="menus"><MenusPage {...props} /></TabsContent>
+                  <TabsContent value="logs"><LogsPage {...props} /></TabsContent>
+                </>
+              )}
+            </Tabs>
+          )}
           {view === "password" && <PasswordPage {...props} onSignedOut={onSignedOut} />}
           {view.startsWith("plugin:") && (
             <PluginWorkspace
@@ -711,12 +688,14 @@ function Console({
         </main>
         <footer className="page-footer">
           <span>ModuDock Go</span>
-          <a href="https://github.com/colaiuta77/modudock" target="_blank" rel="noreferrer">
-            소스 코드
-          </a>
-          <a href="/third-party-notices.txt" target="_blank" rel="noreferrer">
-            오픈소스 라이선스
-          </a>
+          <div className="footer-links">
+            <a href="/third-party-notices.txt" target="_blank" rel="noreferrer">오픈소스 라이선스</a>
+            <a className="footer-source" href="https://github.com/colaiuta77/modudock"
+              target="_blank" rel="noreferrer" aria-label="GitHub 소스 코드" title="GitHub 소스 코드">
+              <img className="footer-github" src="/github.svg" alt="" width={18} height={18} />
+            </a>
+            <span className="footer-version">버전 {status.data?.version || "—"}</span>
+          </div>
         </footer>
       </div>
     </div>
