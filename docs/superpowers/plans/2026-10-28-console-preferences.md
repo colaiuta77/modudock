@@ -35,11 +35,11 @@
 
 **Interfaces:** DisplayPreferences has theme(light/dark/system), pageLayout(centered/full), navbar(sticky/scroll), sidebarStyle(inset/sidebar/floating), collapseMode(icon/offcanvas), collapsed(boolean). useDisplayPreferences(userId: string) returns {preferences, update(patch), reset, storageError}. storage key is modudock-go-display:<userId>.
 
-- [ ] Write tests for defaults, persistence, account isolation, legacy migration, invalid values, blocked storage, live system theme, reset.
-- [ ] Run npm test -- src/display-preferences.test.tsx and observe missing implementation failure.
-- [ ] Implement validation, migration, guarded storage and root theme listener with cleanup.
-- [ ] Run targeted tests. Expected all pass.
-- [ ] Commit as feat(ui): add account-scoped display preferences.
+- [x] Write tests for defaults, persistence, account isolation, legacy migration, invalid values, blocked storage, live system theme, reset.
+- [x] Run npm test -- src/display-preferences.test.tsx and observe missing implementation failure.
+- [x] Implement validation, migration, guarded storage and root theme listener with cleanup.
+- [x] Run targeted tests. Expected all pass.
+- [x] Commit as feat(ui): add account-scoped display preferences.
 
 ### Task 2: 공통 계정 메뉴와 표시 설정 UI
 
@@ -47,20 +47,20 @@
 
 **Interfaces:** AccountMenu consumes User, compact/sidebar flags, onPassword/onLogout. ThemeMenu and PreferencesPanel consume Task 1 hook's preferences/update/reset/storageError. Console owns the hook and exposes preferences through shell data attributes.
 
-- [ ] Add failing integration tests for both account menus, password view, logout, layout choices/reset and offcanvas nav removal.
-- [ ] Run npm test -- src/App.test.tsx. Expected new tests fail because controls are missing.
-- [ ] Add shared Radix dropdown/popover controls, topbar and password view; remove old bottom collapse/logout buttons.
-- [ ] Connect semantic dark tokens, centered/full width, sticky/scroll, three sidebar styles and icon/offcanvas behavior with mobile drawer unchanged.
-- [ ] Update existing collapse/logout tests for new behavior and old precision-check script selectors.
-- [ ] Run npm test and npm run build. Expected all pass and build exit 0.
-- [ ] Commit as feat(ui): add account menus and console appearance controls.
+- [x] Add failing integration tests for both account menus, password view, logout, layout choices/reset and offcanvas nav removal.
+- [x] Run npm test -- src/App.test.tsx. Expected new tests fail because controls are missing.
+- [x] Add shared Radix dropdown/popover controls, topbar and password view; remove old bottom collapse/logout buttons.
+- [x] Connect semantic dark tokens, centered/full width, sticky/scroll, three sidebar styles and icon/offcanvas behavior with mobile drawer unchanged.
+- [x] Update existing collapse/logout tests for new behavior and old precision-check script selectors.
+- [x] Run npm test and npm run build. Expected all pass and build exit 0.
+- [x] Commit as feat(ui): add account menus and console appearance controls.
 
 ### Task 3: 브라우저 검증과 독립 검토
 
 **Files:** Update docs/console-preferences/checklist.md, context-notes.md and design-qa.md.
 
-- [ ] Use local preview with in-app browser to verify desktop/mobile, light/dark/system, menu placement, keyboard, layout and overflow.
-- [ ] Compare focused source and implementation screenshots; record evidence and limits in design-qa.md.
-- [ ] Request one fresh code review; fix important findings with regression tests.
-- [ ] Run npm test, npm run build and git diff --check. Expected all pass.
-- [ ] Commit verification records and report exact checks, no push or release.
+- [x] Use local preview with in-app browser to verify desktop/mobile, light/dark/system, menu placement, keyboard, layout and overflow.
+- [x] Compare focused source and implementation screenshots; record evidence and limits in design-qa.md.
+- [x] Request one fresh code review; fix important findings with regression tests.
+- [x] Run npm test, npm run build and git diff --check. Expected all pass.
+- [x] Commit verification records and report exact checks, no push or release.
