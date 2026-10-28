@@ -57,6 +57,24 @@ it("저장소 읽기와 쓰기가 차단돼도 현재 탭에서 설정을 바꾼
   expect(document.documentElement.dataset.theme).toBe("dark");
 });
 
+it("설정 저장과 이전 key 제거가 모두 실패해도 다른 계정에 접기 값을 넘기지 않는다", () => {
+  localStorage.setItem("modudock-go-sidebar-collapsed", "true");
+  const storage = new Proxy(localStorage, {
+    get(target, key) {
+      if (key === "setItem" || key === "removeItem") return () => { throw new Error("storage blocked"); };
+      const value = Reflect.get(target, key, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+  vi.stubGlobal("localStorage", storage);
+  const first = renderHook(() => useDisplayPreferences("quota-a"));
+  expect(first.result.current.preferences.collapsed).toBe(true);
+  first.unmount();
+  const second = renderHook(() => useDisplayPreferences("quota-b"));
+  expect(second.result.current.preferences.collapsed).toBe(false);
+  expect(second.result.current.storageError).toBe(true);
+});
+
 it("시스템 테마 변경을 따르고 명시적 테마에서는 무시한다", () => {
   const { result, unmount } = renderHook(() => useDisplayPreferences("a"));
   expect(document.documentElement.dataset.theme).toBe("light");
