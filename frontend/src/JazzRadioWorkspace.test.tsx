@@ -47,3 +47,22 @@ it("초기 로딩이 취소되면 늦은 응답으로 플레이어를 부활시�
  await waitFor(()=>expect(respond).toBeTruthy());view.unmount();await act(async()=>respond(new Response(html)));
  expect(document.querySelector("#jazzradio-global-audio")).toBeNull();
 });
+
+it("iOS 디코더 로딩 중 로그아웃도 스크립트와 오디오 컨텍스트를 정리한다",async()=>{
+ vi.spyOn(navigator,"userAgent","get").mockReturnValue("iPhone Safari");
+ const contexts:AudioContextStub[]=[];
+ class AudioContextStub extends EventTarget{
+  state="running";currentTime=0;destination={};
+  constructor(){super();contexts.push(this)}
+  resume(){return Promise.resolve()}
+  close(){this.state="closed";return Promise.resolve()}
+  createGain(){return {connect(){},disconnect(){},gain:{value:0,cancelScheduledValues(){},setValueAtTime(){},linearRampToValueAtTime(){}}}}
+ }
+ vi.stubGlobal("AudioContext",AudioContextStub);
+ const view=render(<JazzRadioWorkspace userId="alice" visible revision={0}/>);await screen.findAllByText("Jazz24");
+ fireEvent.click(document.querySelector("#jazzradio-play")!);
+ expect(document.querySelector('script[src*="decoder=1"]')).toBeTruthy();
+ view.unmount();
+ expect(document.querySelector('script[src*="decoder=1"]')).toBeNull();
+ expect(contexts.every(context=>context.state==="closed")).toBe(true);
+});

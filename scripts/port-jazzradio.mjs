@@ -15,6 +15,10 @@ replace("__BookOasisJazzRadioPlayer","__ModuDockJazzRadioPlayer");
 replace("/api/media/dashboard/widgets/jazzradio/data?type=general","/api/v1/jazzradio/data?type=general");
 replace("window.localStorage.getItem(key)","window.localStorage.getItem(storageNamespace + key)");
 replace("window.localStorage.setItem(key, String(value))","window.localStorage.setItem(storageNamespace + key, String(value))");
+replace("    let decoderPromise = null;","    let decoderPromise = null;\n    let cancelDecoder = null;");
+replace("        const script = document.createElement('script');","        const script = document.createElement('script');\n        let finished = false;\n        cancelDecoder = () => finish(new DOMException('Player disposed', 'AbortError'));");
+replace("        function finish(error) {\n          window.clearTimeout(timeout);","        function finish(error) {\n          if (finished) return;\n          finished = true;\n          cancelDecoder = null;\n          script.onload = script.onerror = null;\n          window.clearTimeout(timeout);");
+replace("      disposed = true;","      disposed = true;\n      if (cancelDecoder) cancelDecoder();");
 replace("  function loadStations() {","  const mountRequest = new AbortController();\n  function loadStations() {");
 replace("return fetch(DATA_URL, { credentials: 'same-origin', cache: 'no-store' })","return fetch(DATA_URL, { credentials: 'same-origin', cache: 'no-store', signal: mountRequest.signal })");
 replace("        engine.setStations(data.stations, data.version);","        if (!mountRequest.signal.aborted) engine.setStations(data.stations, data.version);");
@@ -40,6 +44,7 @@ css+=`\n.jazzradio-app{padding:0;color:var(--foreground);--text-primary:var(--fo
 .jazzradio-card:hover,.jazzradio-card.active{background:var(--accent);border-color:var(--primary)}
 .jazzradio-play{background:var(--primary);color:var(--primary-foreground)}
 .jazzradio-hero-note,.jazzradio-card-icon{background:var(--muted);color:var(--foreground)}
+.jazzradio-visualizer-label{color:#f4f4f5;opacity:.88}
 .jazzradio-app .fa-solid,#jazzradio-float-player .fa-solid{display:inline-block;width:1em;height:1em;vertical-align:-.125em;background:currentColor;mask:var(--jazz-icon) center/contain no-repeat;-webkit-mask:var(--jazz-icon) center/contain no-repeat}
 `;
 const mapping={radio:"Radio",'mug-hot':"Coffee",'mountain-sun':"MountainSnow",music:"Music",play:"Play",pause:"Pause",'compact-disc':"Disc3",'volume-low':"Volume1",'volume-high':"Volume2",'wave-square':"AudioLines",'chevron-right':"ChevronRight",'chevron-left':"ChevronLeft",'up-down-left-right':"Move",xmark:"X",'circle-info':"Info",'rotate':"RotateCw",'arrows-rotate':"RefreshCw"};

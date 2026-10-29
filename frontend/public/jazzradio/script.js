@@ -263,6 +263,7 @@ export default function mountJazzRadio(root, storageNamespace) {
     let pcmJob = null;
     let pcmError = '';
     let decoderPromise = null;
+    let cancelDecoder = null;
     let lastPlaybackError = '';
     let serverVersion = '미확인';
     let lastDiagnosticAt = 0;
@@ -568,8 +569,14 @@ export default function mountJazzRadio(root, storageNamespace) {
       if (window['mpg123-decoder']) return Promise.resolve();
       if (!decoderPromise) decoderPromise = new Promise((resolve, reject) => {
         const script = document.createElement('script');
+        let finished = false;
+        cancelDecoder = () => finish(new DOMException('Player disposed', 'AbortError'));
         const timeout = window.setTimeout(() => finish(new Error('디코더 연결 시간 초과')), PCM_CONNECT_MS);
         function finish(error) {
+          if (finished) return;
+          finished = true;
+          cancelDecoder = null;
+          script.onload = script.onerror = null;
           window.clearTimeout(timeout);
           script.remove();
           if (error) { decoderPromise = null; reject(error); }
@@ -1560,6 +1567,7 @@ export default function mountJazzRadio(root, storageNamespace) {
     function destroy() {
       stop();
       disposed = true;
+      if (cancelDecoder) cancelDecoder();
       window.clearTimeout(noiseControlsTimer);
       window.cancelAnimationFrame(frameId);
       window.clearInterval(metadataTimer);
