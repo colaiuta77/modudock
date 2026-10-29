@@ -34,6 +34,7 @@ import { Button } from "./components/ui/button";
 import { Input } from "./components/ui/input";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "./components/ui/tabs";
 import { SchemaForm } from "./SchemaForm";
+import { LocalMartSaleWorkspace } from "./LocalMartSaleWorkspace";
 
 export function PluginsPage({
   user,
@@ -399,6 +400,9 @@ export function PluginWorkspace({
     );
   const p = plugin.data,
     resource = p.manifest.menus?.find((m) => m.id === menuId)?.resource;
+  if (p.id === "local-mart-sale" && p.manifest.resources?.some(r => r.id === "sales")) {
+    return <LocalMartSaleWorkspace {...{user,notify,changed}} plugin={p} settingsPanel={user.role === "admin" ? <PluginSettings plugin={p} notify={notify}/> : null}/>;
+  }
   return (
     <Panel
       title={p.name}

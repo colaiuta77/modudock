@@ -1200,3 +1200,9 @@ progress::-moz-progress-bar {
     transition: none !important;
   }
 }
+.sale-workspace { min-width: 0; }
+.sale-workspace .sale-tabs { height: auto; margin-bottom: 1rem; }
+.sale-workspace .sale-tabs [data-slot="tabs-trigger"] { height: 2rem; }
+.sale-workspace textarea { min-height: 20rem; line-height: 1.7; }
+.sale-workspace .sale-text { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.8; }
+.sale-workspace .table-scroll small { max-width: 22rem; white-space: normal; }
