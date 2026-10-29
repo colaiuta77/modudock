@@ -1,5 +1,19 @@
 # Jazz Radio 구현 보고서
 
+## 독립 검토 후 단일 수정 wave
+
+수정 코드 검토용 커밋은 `3046265d34b24458bd82598f04382ed8496ff28b`이며 코드 변경은 internal/web/web.go 5줄과 두 회귀 테스트뿐이다. 새 패키지는 `D:/Documents/ChatGPT/ModuDock-Go/dist/jazzradio-1.8.1-reviewed`에 생성 완료했고 Windows 코어 SHA256은 `17A3B00A7621420B2EF10A5519332ECA3514C3BDA7C6F47D6A8402A378734665`다. reviewed 출력은 더 변경하지 않는다. 부모의 scoped 재검토만 별도 진행한다.
+
+기준 deb3f97. Minor 1건은 ServeMux의 escaped-segment 매칭과 일반 정적 처리기의 decoded URL.Path 정규화 차이로 `/jazzradio%2fstyle.css`가 인증/활성 라우트를 거치지 않는 문제다. 정적 JS/CSS 범위이며 API 변경은 없다. 실패 회귀 테스트→일반 정적 처리기의 정규화된 jazzradio 경로 차단→Go 관련 테스트→새 `dist/jazzradio-1.8.1-reviewed` 생성/해시 검증→커밋 순서로 진행한다. 기존 final 폴더와 프론트/엔진/DSM README는 변경하지 않는다.
+
+실패 증거. `go test ./internal/web ./internal/core -run 'TestFrontendCannotServeReservedRadioAssets|TestRadioEncodedAssetsCannotBypassGuards' -count=1`은 양쪽 패키지 FAIL이었다. `/jazzradio%2fstyle.css`는 비로그인/활성/비활성 모두 `want 404 got 200 radio style`로 실패했고, decoder vendor 경로·대소문자 인코딩·인코딩된 dot-segment·HEAD도 노출을 재현했다. 일반 정적 처리기에서 `path.Clean(r.URL.Path)`의 이름이 `jazzradio` 또는 `jazzradio/` 하위면 404로 중단하는 가드만 추가했다.
+
+첫 GREEN. `go test ./internal/web ./internal/core -run 'TestFrontend|TestMissingBuild|TestRadio' -count=1` 통과(web 1.237s / core 25.649s). 인코딩 우회는 모두 404이고 정상 `/jazzradio/style.css`의 비로그인 401 / 인증·활성 200 / 비활성 404는 유지했다. Go 전체 비캐시 회귀와 reviewed 재패키징을 이어서 실행 중이다. 기존 82개 프론트 및 원본 5 suite/브라우저 증거는 이전 빌드에 대한 것이며, 이번 수정은 정적 경로 차단만 다루므로 재실행하지 않는다.
+
+최종 결과. `go test ./... -count=1` 전체 통과(core 100.671s). `go run ./scripts/package-jazzradio --output dist/jazzradio-1.8.1-reviewed` 성공. PowerShell `Get-FileHash -Algorithm SHA256`로 SHA256SUMS의 12개 파일과 manifest의 ZIP digest 3개가 모두 일치했다. `.NET ZipFile.OpenRead`로 3개 플랫폼 ZIP의 실행파일/라이선스, 대응 소스 253개 entry를 검사했으며 source ZIP의 수정된 web.go/두 회귀 테스트/DSM README가 작업 파일과 정확히 일치했다. `.tools/.git/data/.env/node_modules`는 포함되지 않았다. Linux ELF machine 62/183 확인, Windows `version` 실행은 `dev-jazzradio-1.8.1`로 성공했다. 배포 README는 기존 final과 해시가 같고, 기존 final Windows 코어는 원래 `7B0417B8338C4FDEF63C69FE86F4725EEE9AE76C177C99C4C7BEDC8DCC07ED03`를 유지한다.
+
+빌드는 수정 코드 커밋 직전에 수행했으므로 Go VCS 표시는 deb3f97+modified이며 source ZIP과 커밋 3046265의 수정 코드는 일치한다. 패키징 뒤 코드 변경은 없다. 이전 브라우저 실재생·PCM/82개 프론트/원본 5 suite 증거를 이번 reviewed 빌드에서 재실행한 것으로 주장하지 않는다. NAS/Linux 실행·iOS 실기기·원격 게시도 하지 않았다. 부모 관리 progress.md/final-review.md는 이 수정 커밋과 문서 커밋에서 제외한다.
+
 상태. 구현·최종 패키지 생성·자동 검증·격리 Windows 설치를 마쳤다. 컨트롤러의 최종 패키지 UI 검증도 통과했으며 독립 코드 검토는 별도 진행 항목이다.
 
 최종 패키지 준비. `D:/Documents/ChatGPT/ModuDock-Go/dist/jazzradio-1.8.1-final`을 사용한다. 기존 nas-upload 출력은 수정하지 않았다. 최종 Windows 실행파일로 새 `.tools/jazzradio-final-install-f597c7574901413ca9ae3ef479c3795e` 데이터 디렉터리에 로컬 설치했고 `Installed jazzradio 1.8.1. Settings and plugin data preserved.`를 확인했다. 컨트롤러가 별도 격리 미리보기에서 아래 최종 UI 검증을 수행하고 서버를 종료했다.
