@@ -120,7 +120,7 @@ func runPlugin(ctx context.Context, executable string, request pluginRequest, pr
 		request.Settings = map[string]any{}
 	}
 	data, e := json.Marshal(request)
-	if e != nil || len(data) > 128<<10 {
+	if e != nil || len(data) > 512<<10 {
 		return nil, errors.New("plugin request exceeds limit")
 	}
 	child, cancel := context.WithCancel(ctx)

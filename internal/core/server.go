@@ -44,6 +44,7 @@ type Server struct {
 	workers           sync.WaitGroup
 	pluginHTTP        *http.Client
 	resourceSlots     chan struct{}
+	publicSaleSlots   chan struct{}
 	jobWake           chan struct{}
 	backgroundMu      sync.Mutex
 	backgroundStarted bool
@@ -70,6 +71,7 @@ func Open(dataDir string, options Options) (*Server, error) {
 	s := &Server{dataDir: dataDir, options: options, mux: http.NewServeMux(), started: time.Now().UTC(), attempts: map[string]loginAttempt{}, passwordSlots: make(chan struct{}, 2), subscribers: map[chan struct{}]struct{}{}, done: make(chan struct{})}
 	s.pluginHTTP = githubClient()
 	s.resourceSlots = make(chan struct{}, 4)
+	s.publicSaleSlots = make(chan struct{}, 2)
 	s.jobWake = make(chan struct{}, 2)
 	s.jobCancels = map[string]context.CancelFunc{}
 	if e := s.openDB(); e != nil {
@@ -188,6 +190,7 @@ func (s *Server) registerRoutes() {
 	s.route("GET /api/v1/events", "viewer", "status:read", s.events)
 	s.route("GET /api/v1/openapi.json", "viewer", "", s.openapi)
 	s.registerPluginRoutes()
+	s.registerSalePublicRoutes()
 	s.registerJobRoutes()
 	s.registerScheduleRoutes()
 	s.mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) { apiError(w, 404, "not_found", "API route not found") })
@@ -215,17 +218,20 @@ func apiError(w http.ResponseWriter, status int, code, message string) {
 	writeJSON(w, status, map[string]any{"error": map[string]string{"code": code, "message": message}})
 }
 func decodeJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	return decodeJSONLimit(w, r, v, 64<<10)
+}
+func decodeJSONLimit(w http.ResponseWriter, r *http.Request, v any, limit int64) bool {
 	mediaType, _, mediaError := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if mediaError != nil || mediaType != "application/json" {
 		apiError(w, 415, "unsupported_media_type", "Expected application/json")
 		return false
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	data, e := io.ReadAll(r.Body)
 	if e != nil {
 		var size *http.MaxBytesError
 		if errors.As(e, &size) {
-			apiError(w, 413, "body_too_large", "Request body exceeds 64 KiB")
+			apiError(w, 413, "body_too_large", fmt.Sprintf("Request body exceeds %d KiB", limit>>10))
 		} else {
 			apiError(w, 400, "invalid_json", "Cannot read request body")
 		}

@@ -48,7 +48,13 @@ operation은 `health`, `task`, `resource` 중 하나다. resource 요청은 `res
 
 progress는 0–100 정수이며 result는 객체다. 마지막 result는 정확히 하나만 보내고 그 뒤 출력하지 않는다. unknown type·필드·잘못된 JSON·null progress·누락 result·여러 result는 실패한다. stdout에 디버그 텍스트를 섞지 않는다. health result는 `{ "healthy":true, "protocol_version":1 }`이며 10초 내 종료한다. health는 데이터 마이그레이션이나 외부 부수효과를 발생시키지 않아야 한다.
 
-stdin 요청은 최대 128KiB, 누적 stdout은 1MiB, stderr는 64KiB다. 한도를 넘으면 프로세스를 종료한다. 저장하는 stderr 로그는 비밀 제거 후 8KiB로 잘라 JSON escaping 이후에도 로그 읽기 한도를 지킨다. 최소 PATH/LANG/TZ만 전달하고 코어의 환경 인증 비밀을 상속하지 않는다. Windows 개발에서는 SystemRoot와 시스템 PATH만 전달한다. 셸 문자열·임의 argv 없이 지정 실행파일을 직접 실행한다. Linux/Unix 취소는 프로세스 그룹을 종료하며 Windows 개발 취소는 직접 자식만 종료한다. 플러그인에서 daemon을 만들지 않는다.
+stdin 요청은 최대 512KiB, 누적 stdout은 1MiB, stderr는 64KiB다. 한도를 넘으면 프로세스를 종료한다. 저장하는 stderr 로그는 비밀 제거 후 8KiB로 잘라 JSON escaping 이후에도 로그 읽기 한도를 지킨다. 최소 PATH/LANG/TZ만 전달하고 코어의 환경 인증 비밀을 상속하지 않는다. Windows 개발에서는 SystemRoot와 시스템 PATH만 전달한다. 셸 문자열·임의 argv 없이 지정 실행파일을 직접 실행한다. Linux/Unix 취소는 프로세스 그룹을 종료하며 Windows 개발 취소는 직접 자식만 종료한다. 플러그인에서 daemon을 만들지 않는다. 일반 HTTP JSON 본문은 64KiB이며 local-mart-sale의 sales 리소스만 한글 원문을 위해 384KiB를 허용한다.
+
+## 오프라인 설치
+
+서비스를 중지하고 동일 OS 계정으로 `modudock plugin install --config /path/config.yaml --manifest /path/modudock.json --archive /path/plugin.zip`을 실행한다. GitHub 네트워크 접근 없이 같은 manifest·플랫폼·ZIP·SHA-256·health 검사를 통과한 실행파일만 원자적으로 활성화한다. checksum은 무결성 확인이지 배포자 인증이 아니므로 신뢰하는 패키지만 사용한다. 같은 데이터 디렉터리에서 서비스가 실행 중이면 잠금 오류로 거부한다. 설정과 plugin-data는 유지하며 임의 소스 빌드/설치 스크립트 실행은 하지 않는다. 로컬 릴리스는 commit_sha에 `local-` 접두사와 manifest SHA-256을 기록한다.
+
+오늘의 세일의 읽기 전용 Android 호환 경로와 설치/데이터 가져오기는 [플러그인 안내](../plugins/local-mart-sale/README.md)를 따른다. 다른 플러그인의 임의 리소스를 익명 공개하지 않는다.
 
 ## 릴리스·데이터·작업·스케줄
 

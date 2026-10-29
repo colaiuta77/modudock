@@ -29,6 +29,10 @@ func TestRunnerProcessHelper(t *testing.T) {
 	if e := json.NewDecoder(bufio.NewReader(os.Stdin)).Decode(&request); e != nil {
 		os.Exit(2)
 	}
+	if request.Resource == "sales-public" {
+		fmt.Println(`{"type":"result","result":{"status":200,"data":{"content_text":"fixture","id":"sale-1"}}}`)
+		os.Exit(0)
+	}
 	switch request.Input["mode"] {
 	case "hang":
 		time.Sleep(time.Minute)

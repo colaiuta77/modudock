@@ -35,6 +35,35 @@ func run(args []string, in io.Reader, out io.Writer) error {
 		return errors.New("usage: modudock serve|admin create|admin reset-mfa|healthcheck|version")
 	}
 	switch args[0] {
+	case "plugin":
+		if len(args) < 2 || args[1] != "install" {
+			return errors.New("usage: modudock plugin install --config PATH --manifest PATH --archive ZIP")
+		}
+		f := flag.NewFlagSet("plugin install", flag.ContinueOnError)
+		f.SetOutput(out)
+		config, path := configFlags(f)
+		manifest := f.String("manifest", "", "Trusted local manifest")
+		archive := f.String("archive", "", "Trusted local artifact ZIP")
+		if e := f.Parse(args[2:]); e != nil {
+			return e
+		}
+		if f.NArg() != 0 || *manifest == "" || *archive == "" {
+			return errors.New("manifest and archive are required")
+		}
+		if e := resolveConfig(f, config, *path); e != nil {
+			return e
+		}
+		s, e := core.Open(config.DataDir, core.Options{Version: version})
+		if e != nil {
+			return e
+		}
+		defer s.Close()
+		p, e := s.InstallLocal(context.Background(), *manifest, *archive)
+		if e != nil {
+			return e
+		}
+		fmt.Fprintf(out, "Installed %s %s. Settings and plugin data preserved.\n", p.ID, p.Version)
+		return nil
 	case "version":
 		if len(args) != 1 {
 			return errors.New("version takes no arguments")
