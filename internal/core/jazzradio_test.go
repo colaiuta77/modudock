@@ -163,3 +163,35 @@ func TestRadioUsesExistingPluginReadTokenScope(t *testing.T) {
 	limited := &client{t: t, s: c.s, bearer: token(t, c, "status:read")}
 	status(t, limited.request("GET", "/api/v1/jazzradio/data?decoder=1", ""), 403)
 }
+
+func TestRadioEncodedAssetsCannotBypassGuards(t *testing.T) {
+	files := fstest.MapFS{"index.html": {Data: []byte("console")}, "jazzradio/style.css": {Data: []byte("radio style")}, "jazzradio/vendor/mpg123-decoder.min.js": {Data: []byte("decoder")}}
+	s, err := Open(t.TempDir(), Options{Version: "test", WebFS: files})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	if err := s.CreateAdmin("admin", password); err != nil {
+		t.Fatal(err)
+	}
+	c := &client{t: t, s: s}
+	installRadio(t, c)
+	s.options.WebFS = files
+	for _, state := range []string{"logged_out", "active", "disabled"} {
+		if state == "active" {
+			c.login("admin")
+		}
+		if state == "disabled" {
+			status(t, c.request("PUT", "/api/v1/plugins/jazzradio/state", `{"enabled":false}`), 200)
+		}
+		want := map[string]int{"logged_out": 401, "active": 200, "disabled": 404}[state]
+		for _, method := range []string{"GET", "HEAD"} {
+			status(t, c.request(method, "/jazzradio/style.css", ""), want)
+			for _, target := range []string{"/jazzradio%2fstyle.css", "/%6aazzradio%2Fstyle.css", "/jazzradio%2Fvendor%2fmpg123-decoder.min.js", "/other%2f..%2fjazzradio%2fstyle.css"} {
+				t.Run(state+method+target, func(t *testing.T) {
+					status(t, c.request(method, target, ""), 404)
+				})
+			}
+		}
+	}
+}
