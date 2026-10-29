@@ -45,6 +45,8 @@ type Server struct {
 	pluginHTTP        *http.Client
 	resourceSlots     chan struct{}
 	publicSaleSlots   chan struct{}
+	radioHTTP         *http.Client
+	radioSlots        chan struct{}
 	jobWake           chan struct{}
 	backgroundMu      sync.Mutex
 	backgroundStarted bool
@@ -191,6 +193,7 @@ func (s *Server) registerRoutes() {
 	s.route("GET /api/v1/openapi.json", "viewer", "", s.openapi)
 	s.registerPluginRoutes()
 	s.registerSalePublicRoutes()
+	s.registerRadioRoutes()
 	s.registerJobRoutes()
 	s.registerScheduleRoutes()
 	s.mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) { apiError(w, 404, "not_found", "API route not found") })
