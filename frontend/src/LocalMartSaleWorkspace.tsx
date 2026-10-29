@@ -42,7 +42,7 @@ type Envelope<T> = { status: number; data: T & { detail?: string } };
 const base = "/plugins/local-mart-sale/resources/sales";
 const labels = { draft: "초안", published: "게시됨", expired: "종료됨" };
 const pushLabels: Record<string, string> = {
-	 pending: "알림 대기",
+  pending: "알림 대기",
   sent: "발송 완료",
   failed: "발송 실패",
   skipped: "발송 안 함",
@@ -107,6 +107,7 @@ export function LocalMartSaleWorkspace({
     [revision, setRevision] = useState(0),
     [error, setError] = useState(""),
     [detail, setDetail] = useState<Sale | null>(null),
+    [refreshDraftID, setRefreshDraftID] = useState<string | null>(null),
     [jobId, setJobId] = useState<string | null>(null),
     [job, setJob] = useState<Run | null>(null);
   const { busy, perform } = useAction(notify);
@@ -147,6 +148,16 @@ export function LocalMartSaleWorkspace({
         if (next.state === "queued" || next.state === "running") {
           timer = setTimeout(poll, 1500);
         } else {
+          if (refreshDraftID) {
+            const value = await sales<Sale>(
+              `${base}?id=${id(refreshDraftID)}`,
+              {
+                signal: c.signal,
+              },
+            );
+            setDraft(value);
+            setSaved(fingerprint(value));
+          }
           setJobId(null);
           setRevision((n) => n + 1);
           setTab("history");
@@ -166,7 +177,7 @@ export function LocalMartSaleWorkspace({
       c.abort();
       clearTimeout(timer);
     };
-  }, [jobId, changed]);
+  }, [jobId, changed, refreshDraftID]);
   function newDraft() {
     if (
       draft.raw_text &&
@@ -203,6 +214,9 @@ export function LocalMartSaleWorkspace({
         { method: "POST", body: body({ input }) },
       );
       setJob(run);
+      setRefreshDraftID(
+        task === "publish" ? String(input.sale_batch_id) : null,
+      );
       setJobId(run.id);
       setError("");
     }, "작업을 대기열에 추가했습니다.");
@@ -268,7 +282,13 @@ export function LocalMartSaleWorkspace({
                       title: draft.title,
                       raw_text: draft.raw_text,
                       ...(draft.store_id ? { store_id: draft.store_id } : {}),
-                      ...(draft.id ? { id: draft.id } : {}),
+                      ...(draft.id
+                        ? {
+                            id: draft.id,
+                            version: draft.version,
+                            updated_at: draft.updated_at,
+                          }
+                        : {}),
                     };
                     const value = await sales<Sale>(base, {
                       method: draft.id ? "PUT" : "POST",
@@ -366,7 +386,7 @@ export function LocalMartSaleWorkspace({
                   </p>
                 )}
                 <div className="actions">
-                  <Button variant="outline" disabled={locked}>
+                  <Button variant="outline" disabled={locked || !dirty}>
                     초안 저장
                   </Button>
                   <Button

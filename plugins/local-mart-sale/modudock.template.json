@@ -29,6 +29,8 @@
           "sale_date": { "type": "string", "maxLength": 10 },
           "title": { "type": "string", "maxLength": 160 },
           "raw_text": { "type": "string", "maxLength": 50000 },
+          "version": { "type": "integer", "minimum": 0 },
+          "updated_at": { "type": "string", "minLength": 1, "maxLength": 50 },
           "offset": { "type": "string", "pattern": "^[0-9]{1,7}$" }
         }
       }

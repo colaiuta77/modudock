@@ -175,13 +175,13 @@ func saveBatch(db *sql.DB, r request) map[string]any {
 			return problem(500, "저장에 실패했습니다.")
 		}
 	} else {
-		res, err := db.Exec("UPDATE sale_batches SET store_id=?,sale_date=?,title=?,raw_text=?,status='draft',updated_at=? WHERE id=? AND status!='expired'", store, date, title, raw, stamp, id)
+		res, err := db.Exec("UPDATE sale_batches SET store_id=?,sale_date=?,title=?,raw_text=?,status='draft',updated_at=? WHERE id=? AND status!='expired' AND version=? AND updated_at=?", store, date, title, raw, stamp, id, r.Input["version"], text(r.Input, "updated_at"))
 		if err != nil {
 			return problem(500, "저장에 실패했습니다.")
 		}
 		n, _ := res.RowsAffected()
 		if n != 1 {
-			return problem(409, "종료되었거나 없는 행사는 수정할 수 없습니다.")
+			return problem(409, "다른 곳에서 수정·게시되었거나 종료된 행사입니다. 게시 이력에서 다시 열어 주세요.")
 		}
 	}
 	b, err := findBatch(db, id)
