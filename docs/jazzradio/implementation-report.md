@@ -1,5 +1,7 @@
 # Jazz Radio 구현 보고서
 
+최종 인도본은 `dist/jazzradio-1.8.1-reviewed`다. 아래 `final` 폴더는 이전 단계 기록이며 인도 대상으로 사용하지 않는다. 2026-10-29 부모의 단일 수정 재검토, 배포 체크섬 확인, 격리 설치, 실제 재생 및 비로그인 경로 검증까지 완료했다. 상세 결과는 browser-verification.md와 final-review.md를 따른다.
+
 ## 독립 검토 후 단일 수정 wave
 
 수정 코드 검토용 커밋은 `3046265d34b24458bd82598f04382ed8496ff28b`이며 코드 변경은 internal/web/web.go 5줄과 두 회귀 테스트뿐이다. 새 패키지는 `D:/Documents/ChatGPT/ModuDock-Go/dist/jazzradio-1.8.1-reviewed`에 생성 완료했고 Windows 코어 SHA256은 `17A3B00A7621420B2EF10A5519332ECA3514C3BDA7C6F47D6A8402A378734665`다. reviewed 출력은 더 변경하지 않는다. 부모의 scoped 재검토만 별도 진행한다.

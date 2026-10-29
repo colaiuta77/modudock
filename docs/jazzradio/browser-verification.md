@@ -22,6 +22,14 @@ SHA256SUMS 12개 항목을 부모 검증에서 모두 대조했다. `go test ./.
 
 화면 증거는 Codex 시각화 폴더의 `jazzradio-final-exact.jpg`, `jazzradio-final-desktop.jpg`, `jazzradio-pcm-proof.jpg`에 저장했다. 임시 서버와 이번 작업의 브라우저 탭은 종료했다.
 
-## 미검증 범위
+## 정적 경로 보완 후 최종 인도본
+
+`dist/jazzradio-1.8.1-reviewed`의 Windows SHA-256은 `17a3b00a7621420b2ef10a5519332eca3514c3bda7c6f47d6a8402a378734665`다. 부모가 해시를 대조하고 기존 격리 테스트 데이터에 새 manifest/ZIP으로 설치했으며 `Installed jazzradio 1.8.1. Settings and plugin data preserved.`를 확인했다.
+
+이 정확한 실행파일에서 비로그인 정상 CSS 경로는 401, 인코딩 우회 경로는 404였다. 로그인된 브라우저에서는 정상 플레이어가 표시되고 Jazz24 실제 재생, John Coltrane 곡 정보, live 분석 및 Context running을 확인했다. 콘솔 error/warn은 없었다. 새 화면은 `jazzradio-reviewed.jpg`에 저장했다. SHA256SUMS 12개 항목도 다시 모두 대조했다. 임시 서버와 탭은 종료했다.
+
+Go 전체 비캐시 테스트는 보완 커밋에 대해 구현자가 재실행해 통과했다. 프론트/엔진은 이번 보완에서 바뀌지 않았으므로 앞의 82개 단위 테스트와 5개 원본 suite 결과를 유지한다. 앞의 모든 모바일/PCM 기능 검증을 이 새 바이너리에서 전부 재수행한 것은 아니다.
+
+## 최종 미검증 범위
 
 iPhone/iPad 실물, 무음·잠금 화면, 장시간 청취, 실제 NAS/Linux 서비스 실행은 확인하지 않았다. 모바일 너비와 자동화 iOS 테스트는 실기기 검증을 대신하지 않는다. NAS 업로드와 GitHub 게시도 하지 않았다.

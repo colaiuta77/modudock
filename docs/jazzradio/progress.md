@@ -27,3 +27,11 @@ Task 1: spec 충족(경미한 자산 가드 누락 제외), quality Critical 0 /
 Task 1: minor (deferred): 인코딩된 슬래시 정적 자산 경로가 일반 정적 처리기로 진입해 인증/활성 가드를 우회할 수 있다. 공개 JS/CSS에 한정되며 API 유출은 아니다. 최종 검토에서 실제 재현·필수 보완 여부를 판단한다.
 
 검토자가 판단을 제외한 기존 MFA/세일 전면 감사, 원본 UX/엔진 전면 재작성, 음원 권리·라이선스 최종 법률 판단, 운영 NAS/GitHub 상태는 이번 로컬 이식의 검증 완료 주장에 포함하지 않는다.
+
+## 최종 통합 검토와 수정 wave
+
+최종 검토 범위 b74ce17..deb3f97. Critical 0 / Important 0 / Minor 1이며 추가 결함은 없다. 부모가 encoded slash 요청을 실제 HTTP로 재현했다(정상 401, 인코딩 200). final-review.md의 인도 전 보완 권고에 따라 기존 구현자가 정적 처리 경계의 작은 수정·회귀 테스트·재패키징을 수행한다. 기존 엔진·프론트 기능은 다시 변경하지 않는다.
+
+Final fix wave 1: deb3f97..3046265. 1 addressed / 0 open. 단일 scoped 재검토에서 ADDRESSED, 새 결함 없음, 범위 밖 관찰 없음이다. 검증 문서 커밋은 edf30b8이다. `go test ./... -count=1` 통과, reviewed 12개 체크섬/3개 manifest ZIP digest 검증을 완료했다.
+
+부모가 reviewed 확정본을 다시 설치해 정상 CSS 비로그인 401 / 우회 경로 404, 로그인 화면·Jazz24 실제 재생·곡 정보·live 분석·console error/warn 없음과 체크섬 12개를 확인했다. 마지막 서버/탭을 종료했다. 인도 경로는 dist/jazzradio-1.8.1-reviewed이며 이전 final/nas-upload 폴더는 인도하지 않는다. codex/go-platform 로컬 브랜치를 보존하고 원격 게시나 NAS 적용은 하지 않는다.
