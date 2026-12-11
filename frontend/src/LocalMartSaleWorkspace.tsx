@@ -1,8 +1,11 @@
-// 세일 원문 작성·게시 이력·알림 설정을 현재 플랫폼의 작업 큐에 연결한다.
+// 세일 원문·품목 작성, 예약·게시·내리기, 알림 상태 관리를 플랫폼 작업 큐에 연결한다.
 import { useEffect, useState, type ReactNode } from "react";
 import {
   Bell,
+  CalendarClock,
+  EyeOff,
   History,
+  ListPlus,
   Pencil,
   Plus,
   Send,
@@ -25,6 +28,20 @@ import { Textarea } from "./components/ui/textarea";
 import { Badge } from "./components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "./components/ui/tabs";
 
+export type ItemDraft = {
+  name: string;
+  regular_price: string;
+  sale_price: string;
+  unit: string;
+  note: string;
+};
+type Item = {
+  name: string;
+  regular_price: number | null;
+  sale_price: number;
+  unit?: string;
+  note?: string;
+};
 type Sale = {
   id: string;
   store_id: string;
@@ -35,6 +52,11 @@ type Sale = {
   version: number;
   updated_at: string;
   published_at: string | null;
+  scheduled_at?: string | null;
+  withdrawn_at?: string | null;
+  store_name?: string | null;
+  items?: Item[];
+  item_count?: number;
   push_status?: string;
   push_error?: string;
 };
@@ -49,6 +71,75 @@ const pushLabels: Record<string, string> = {
   sending: "발송 중 / 확인 필요",
   unknown: "수신 여부 확인 필요",
 };
+const emptyItem = (): ItemDraft => ({
+  name: "",
+  regular_price: "",
+  sale_price: "",
+  unit: "",
+  note: "",
+});
+const toDrafts = (items: Item[] = []): ItemDraft[] =>
+  items.map((i) => ({
+    name: i.name,
+    regular_price: i.regular_price == null ? "" : String(i.regular_price),
+    sale_price: String(i.sale_price),
+    unit: i.unit || "",
+    note: i.note || "",
+  }));
+const won = (value: string) => value.replace(/[\s,원₩]/g, "");
+/** 품목 행을 서버 형식으로 바꾼다. 빈 행은 버리고 잘못된 가격은 오류로 알린다. */
+export function itemsForSave(rows: ItemDraft[]): Item[] {
+  return rows
+    .filter((r) => Object.values(r).some((v) => v.trim()))
+    .map((r, i) => {
+      const regular = won(r.regular_price),
+        sale = won(r.sale_price);
+      if (!r.name.trim()) throw new Error(`${i + 1}번째 품목명을 입력해 주세요.`);
+      if (!/^\d+$/.test(sale))
+        throw new Error(`${i + 1}번째 품목의 할인가를 원 단위 숫자로 입력해 주세요.`);
+      if (regular && !/^\d+$/.test(regular))
+        throw new Error(`${i + 1}번째 품목의 정상가는 원 단위 숫자여야 합니다.`);
+      return {
+        name: r.name.trim(),
+        regular_price: regular ? Number(regular) : null,
+        sale_price: Number(sale),
+        unit: r.unit.trim(),
+        note: r.note.trim(),
+      };
+    });
+}
+/** "품목명 | 정상가 | 할인가 | 단위 | 설명" 줄만 품목으로 읽는다. 구분자가 없는 홍보 문구 줄은 건너뛴다. */
+export function parseItemLines(text: string): { items: ItemDraft[]; errors: number[] } {
+  const items: ItemDraft[] = [],
+    errors: number[] = [];
+  text.split(/\r?\n/).forEach((line, index) => {
+    if (!line.includes("|")) return;
+    const parts = line.split("|").map((p) => p.trim());
+    const [name, regular = "", sale = "", unit = "", note = ""] = parts;
+    if (
+      parts.length < 3 ||
+      parts.length > 5 ||
+      !name ||
+      !/^\d+$/.test(won(sale)) ||
+      (won(regular) !== "" && !/^\d+$/.test(won(regular)))
+    ) {
+      errors.push(index + 1);
+      return;
+    }
+    items.push({ name, regular_price: won(regular), sale_price: won(sale), unit, note });
+  });
+  return { items, errors };
+}
+const kst = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Asia/Seoul",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+/** 서버의 UTC 시각을 한국시간 "YYYY-MM-DD HH:mm"으로 보여 준다. */
+export const kstText = (value: string) => kst.format(new Date(value));
 const blank = (): Sale => ({
   id: "",
   store_id: "",
@@ -62,8 +153,13 @@ const blank = (): Sale => ({
   updated_at: "",
   published_at: null,
 });
-const fingerprint = (sale: Sale) =>
-  JSON.stringify([sale.sale_date, sale.title, sale.raw_text]);
+const fingerprint = (sale: Sale, rows: ItemDraft[]) =>
+  JSON.stringify([
+    sale.sale_date,
+    sale.title,
+    sale.raw_text,
+    rows.filter((r) => Object.values(r).some((v) => v.trim())),
+  ]);
 async function sales<T>(path = base, options: RequestInit = {}): Promise<T> {
   const r = await request<Envelope<T>>(path, options);
   if (r.status !== 200)
@@ -100,7 +196,9 @@ export function LocalMartSaleWorkspace({
     enabled = plugin.state === "active";
   const [tab, setTab] = useState(manage ? "editor" : "history"),
     [draft, setDraft] = useState(blank),
+    [itemRows, setItemRows] = useState<ItemDraft[]>([]),
     [saved, setSaved] = useState(""),
+    [scheduleAt, setScheduleAt] = useState(""),
     [rows, setRows] = useState<Sale[]>([]),
     [total, setTotal] = useState(0),
     [offset, setOffset] = useState(0),
@@ -112,7 +210,23 @@ export function LocalMartSaleWorkspace({
     [job, setJob] = useState<Run | null>(null);
   const { busy, perform } = useAction(notify);
   const locked = busy || !!jobId || !enabled;
-  const dirty = fingerprint(draft) !== saved;
+  const dirty = fingerprint(draft, itemRows) !== saved;
+  const load = (value: Sale) => {
+    const rowsFromServer = toDrafts(value.items);
+    setDraft(value);
+    setItemRows(rowsFromServer);
+    setSaved(fingerprint(value, rowsFromServer));
+  };
+  async function act(input: Record<string, unknown>, message: string) {
+    await perform(async () => {
+      const value = await sales<Sale>(base, {
+        method: "POST",
+        body: body(input),
+      });
+      if (draft.id === value.id) load(value);
+      reload();
+    }, message);
+  }
   const reload = () => setRevision((n) => n + 1);
   useEffect(() => {
     const c = new AbortController();
@@ -155,8 +269,7 @@ export function LocalMartSaleWorkspace({
                 signal: c.signal,
               },
             );
-            setDraft(value);
-            setSaved(fingerprint(value));
+            load(value);
           }
           setJobId(null);
           setRevision((n) => n + 1);
@@ -186,6 +299,7 @@ export function LocalMartSaleWorkspace({
     )
       return;
     setDraft(blank());
+    setItemRows([]);
     setSaved("");
     setTab("editor");
     setDetail(null);
@@ -201,8 +315,7 @@ export function LocalMartSaleWorkspace({
     await perform(async () => {
       const value = await sales<Sale>(`${base}?id=${id(row.id)}`);
       if (manage && value.status !== "expired") {
-        setDraft(value);
-        setSaved(fingerprint(value));
+        load(value);
         setTab("editor");
       } else setDetail(value);
     }, "");
@@ -281,6 +394,7 @@ export function LocalMartSaleWorkspace({
                       sale_date: draft.sale_date,
                       title: draft.title,
                       raw_text: draft.raw_text,
+                      items: itemsForSave(itemRows),
                       ...(draft.store_id ? { store_id: draft.store_id } : {}),
                       ...(draft.id
                         ? {
@@ -294,8 +408,7 @@ export function LocalMartSaleWorkspace({
                       method: draft.id ? "PUT" : "POST",
                       body: body(input),
                     });
-                    setDraft(value);
-                    setSaved(fingerprint(value));
+                    load(value);
                     reload();
                   }, "초안을 저장했습니다.");
                 }}
@@ -310,8 +423,8 @@ export function LocalMartSaleWorkspace({
                     <Plus />새 글 작성
                   </Button>
                   <span className="muted small">
-                    행사일은 진열 날짜입니다. 게시 및 알림은 버튼을 누른 뒤 즉시
-                    처리됩니다.
+                    행사일은 진열 날짜입니다. 게시 및 알림은 즉시 처리하거나
+                    예약 시각에 자동으로 처리합니다.
                   </span>
                 </div>
                 <div className="form-grid">
@@ -380,6 +493,92 @@ export function LocalMartSaleWorkspace({
                   · {Array.from(draft.raw_text).length.toLocaleString()} /
                   50,000자 · 줄바꿈과 기호를 그대로 저장합니다.
                 </p>
+                <fieldset className="stack sale-items" disabled={locked}>
+                  <legend>할인 품목 (선택)</legend>
+                  <p className="muted small">
+                    앱의 품목 목록에 표시됩니다. 원문에 “품목명 | 정상가 |
+                    할인가 | 단위 | 설명” 형식으로 적은 줄은 한 번에 가져올 수
+                    있습니다.
+                  </p>
+                  {itemRows.length > 0 && (
+                    <div className="table-scroll">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>품목명</th>
+                            <th>정상가</th>
+                            <th>할인가</th>
+                            <th>단위</th>
+                            <th>설명</th>
+                            <th aria-label="삭제" />
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {itemRows.map((row, index) => {
+                            const set = (key: keyof ItemDraft, value: string) =>
+                              setItemRows((rows) =>
+                                rows.map((r, i) =>
+                                  i === index ? { ...r, [key]: value } : r,
+                                ),
+                              );
+                            return (
+                              <tr key={index}>
+                                <td>
+                                  <Input aria-label={`${index + 1}번 품목명`} maxLength={120} value={row.name} onChange={(e) => set("name", e.target.value)} />
+                                </td>
+                                <td>
+                                  <Input aria-label={`${index + 1}번 정상가`} inputMode="numeric" value={row.regular_price} onChange={(e) => set("regular_price", e.target.value)} />
+                                </td>
+                                <td>
+                                  <Input aria-label={`${index + 1}번 할인가`} inputMode="numeric" value={row.sale_price} onChange={(e) => set("sale_price", e.target.value)} />
+                                </td>
+                                <td>
+                                  <Input aria-label={`${index + 1}번 단위`} maxLength={80} value={row.unit} onChange={(e) => set("unit", e.target.value)} />
+                                </td>
+                                <td>
+                                  <Input aria-label={`${index + 1}번 설명`} maxLength={300} value={row.note} onChange={(e) => set("note", e.target.value)} />
+                                </td>
+                                <td>
+                                  <Button type="button" variant="outline" size="sm" aria-label={`${index + 1}번 품목 삭제`} onClick={() => setItemRows((rows) => rows.filter((_, i) => i !== index))}>
+                                    <Trash2 />
+                                  </Button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                  <div className="actions">
+                    <Button type="button" variant="outline" size="sm" disabled={itemRows.length >= 200} onClick={() => setItemRows((rows) => [...rows, emptyItem()])}>
+                      <ListPlus />
+                      품목 추가
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        const { items, errors } = parseItemLines(draft.raw_text);
+                        if (!items.length && !errors.length) {
+                          notify("원문에 “품목명 | 정상가 | 할인가” 형식의 줄이 없습니다.", true);
+                          return;
+                        }
+                        if (itemRows.some((r) => r.name.trim()) && !confirm("현재 품목을 원문에서 읽은 품목으로 바꿀까요?")) return;
+                        setItemRows(items.slice(0, 200));
+                        notify(
+                          errors.length
+                            ? `품목 ${items.length}개를 가져왔습니다. ${errors.slice(0, 5).join(", ")}번째 줄은 형식이 맞지 않아 건너뛰었습니다.`
+                            : `품목 ${items.length}개를 가져왔습니다.`,
+                          errors.length > 0,
+                        );
+                      }}
+                    >
+                      원문에서 품목 가져오기
+                    </Button>
+                  </div>
+                </fieldset>
                 {draft.id && dirty && (
                   <p className="notice">
                     변경한 내용을 초안으로 저장한 뒤 게시해 주세요.
@@ -411,6 +610,64 @@ export function LocalMartSaleWorkspace({
                     게시 및 알림
                   </Button>
                 </div>
+                {draft.id && draft.status === "draft" && (
+                  <div className="stack sale-schedule">
+                    {draft.scheduled_at ? (
+                      <div className="actions">
+                        <span className="notice">
+                          <CalendarClock size={14} className="inline" />{" "}
+                          {kstText(draft.scheduled_at)} (한국시간)에 자동 게시하고
+                          알림을 보냅니다. 내용을 저장하면 예약이 취소됩니다.
+                        </span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={locked}
+                          onClick={() =>
+                            void act(
+                              { action: "unschedule", id: draft.id, version: draft.version, updated_at: draft.updated_at },
+                              "예약을 취소했습니다.",
+                            )
+                          }
+                        >
+                          예약 취소
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="actions">
+                        <Field label="예약 게시 시각 (한국시간)">
+                          <Input
+                            aria-label="예약 게시 시각"
+                            type="datetime-local"
+                            value={scheduleAt}
+                            disabled={locked || dirty}
+                            onChange={(e) => setScheduleAt(e.target.value)}
+                          />
+                        </Field>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={locked || dirty || !scheduleAt}
+                          onClick={() =>
+                            void act(
+                              {
+                                action: "schedule",
+                                id: draft.id,
+                                version: draft.version,
+                                updated_at: draft.updated_at,
+                                scheduled_at: `${scheduleAt.slice(0, 16)}:00+09:00`,
+                              },
+                              "예약을 등록했습니다.",
+                            ).then(() => setScheduleAt(""))
+                          }
+                        >
+                          <CalendarClock />
+                          예약 게시
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                )}
               </form>
             </TabsContent>
           )}
@@ -445,9 +702,21 @@ export function LocalMartSaleWorkspace({
                     {rows.map((row) => (
                       <tr key={row.id}>
                         <td>{row.sale_date}</td>
-                        <td>{row.title}</td>
                         <td>
-                          <Badge>{labels[row.status]}</Badge>
+                          {row.title}
+                          {!!row.item_count && <small>품목 {row.item_count}개</small>}
+                        </td>
+                        <td>
+                          <Badge>
+                            {row.withdrawn_at
+                              ? "내림"
+                              : row.status === "draft" && row.scheduled_at
+                                ? "예약됨"
+                                : labels[row.status]}
+                          </Badge>
+                          {row.status === "draft" && row.scheduled_at && (
+                            <small>{kstText(row.scheduled_at)}</small>
+                          )}
                         </td>
                         <td>{row.version}</td>
                         <td>
@@ -515,6 +784,48 @@ export function LocalMartSaleWorkspace({
                                   알림 재시도
                                 </Button>
                               )}
+                            {manage && row.status === "published" && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                disabled={locked}
+                                onClick={() => {
+                                  if (confirm("이 글을 내릴까요? 앱에서 더 이상 보이지 않으며, 이미 보낸 알림은 취소되지 않습니다."))
+                                    void act({ action: "withdraw", id: row.id }, "게시글을 내렸습니다.");
+                                }}
+                              >
+                                <EyeOff />
+                                내리기
+                              </Button>
+                            )}
+                            {manage &&
+                              row.status === "published" &&
+                              ["unknown", "sending"].includes(row.push_status || "") && (
+                                <>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={locked}
+                                    onClick={() => {
+                                      if (confirm("앱에서 이 알림을 받은 것을 확인했나요? 발송 완료로 기록합니다."))
+                                        void act({ action: "resolve-delivery", id: row.id, version: row.version, resolution: "received" }, "발송 완료로 기록했습니다.");
+                                    }}
+                                  >
+                                    수신 확인됨
+                                  </Button>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={locked}
+                                    onClick={() => {
+                                      if (confirm("앱에서 알림을 받지 못한 것을 확인했나요? 재시도할 수 있게 발송 실패로 기록합니다. 실제로 받았다면 중복 알림이 갈 수 있습니다."))
+                                        void act({ action: "resolve-delivery", id: row.id, version: row.version, resolution: "resend" }, "재발송할 수 있도록 기록했습니다.");
+                                    }}
+                                  >
+                                    재발송 허용
+                                  </Button>
+                                </>
+                              )}
                           </div>
                         </td>
                       </tr>
@@ -545,6 +856,17 @@ export function LocalMartSaleWorkspace({
                     {detail.title} · {detail.sale_date}
                   </h3>
                   <pre className="sale-text">{detail.raw_text}</pre>
+                  {!!detail.items?.length && (
+                    <ul className="sale-item-list">
+                      {detail.items.map((item, i) => (
+                        <li key={i}>
+                          {item.name} · {item.sale_price.toLocaleString()}원
+                          {item.regular_price != null && ` (정상가 ${item.regular_price.toLocaleString()}원)`}
+                          {item.unit && ` · ${item.unit}`}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   <Button variant="outline" onClick={() => setDetail(null)}>
                     닫기
                   </Button>

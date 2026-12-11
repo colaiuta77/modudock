@@ -4,7 +4,7 @@
   "core_api": 1,
   "id": "local-mart-sale",
   "name": "동네마트 당일 세일",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "data_schema_version": 1,
   "artifacts": {},
   "menus": [
@@ -18,33 +18,142 @@
   "resources": [
     {
       "id": "sales",
-      "methods": ["GET", "POST", "PUT", "DELETE"],
+      "methods": [
+        "GET",
+        "POST",
+        "PUT",
+        "DELETE"
+      ],
       "timeout_seconds": 15,
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "id": { "type": "string", "minLength": 1, "maxLength": 80 },
-          "store_id": { "type": "string", "minLength": 1, "maxLength": 80 },
-          "sale_date": { "type": "string", "maxLength": 10 },
-          "title": { "type": "string", "maxLength": 160 },
-          "raw_text": { "type": "string", "maxLength": 50000 },
-          "version": { "type": "integer", "minimum": 0 },
-          "updated_at": { "type": "string", "minLength": 1, "maxLength": 50 },
-          "offset": { "type": "string", "pattern": "^[0-9]{1,7}$" }
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "store_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "sale_date": {
+            "type": "string",
+            "maxLength": 10
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "raw_text": {
+            "type": "string",
+            "maxLength": 50000
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "updated_at": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "offset": {
+            "type": "string",
+            "pattern": "^[0-9]{1,7}$"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "schedule",
+              "unschedule",
+              "withdraw",
+              "resolve-delivery"
+            ]
+          },
+          "scheduled_at": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "resolution": {
+            "type": "string",
+            "enum": [
+              "received",
+              "resend"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "sale_price"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "regular_price": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 1000000000
+                },
+                "sale_price": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000
+                },
+                "unit": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "note": {
+                  "type": "string",
+                  "maxLength": 300
+                },
+                "display_order": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
         }
       }
     },
     {
       "id": "sales-public",
-      "methods": ["GET"],
+      "methods": [
+        "GET"
+      ],
       "timeout_seconds": 5,
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "id": { "type": "string", "minLength": 1, "maxLength": 80 },
-          "store_id": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "store_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
           "date": {
             "type": "string",
             "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
@@ -62,16 +171,39 @@
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["sale_batch_id", "version", "updated_at"],
+        "required": [
+          "sale_batch_id",
+          "version",
+          "updated_at"
+        ],
         "properties": {
           "sale_batch_id": {
             "type": "string",
             "minLength": 1,
             "maxLength": 80
           },
-          "version": { "type": "integer", "minimum": 0 },
-          "updated_at": { "type": "string", "minLength": 1, "maxLength": 50 }
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "updated_at": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50
+          }
         }
+      }
+    },
+    {
+      "id": "publish-due",
+      "title": "예약 게시 확인",
+      "timeout_seconds": 50,
+      "interval_seconds": 60,
+      "idempotent": false,
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
       }
     },
     {
@@ -82,14 +214,20 @@
       "input_schema": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["sale_batch_id", "version"],
+        "required": [
+          "sale_batch_id",
+          "version"
+        ],
         "properties": {
           "sale_batch_id": {
             "type": "string",
             "minLength": 1,
             "maxLength": 80
           },
-          "version": { "type": "integer", "minimum": 1 }
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
         }
       }
     }

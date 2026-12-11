@@ -173,7 +173,7 @@ func TestPublishedButNotYetSentHasRecoverablePendingState(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	p, err := publishBatch(db, map[string]any{"sale_batch_id": b["id"], "version": b["version"], "updated_at": b["updated_at"]})
+	p, err := publishBatch(db, map[string]any{"sale_batch_id": b["id"], "version": b["version"], "updated_at": b["updated_at"]}, "우리동네마트")
 	if err != nil {
 		t.Fatal(err)
 	}

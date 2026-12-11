@@ -46,6 +46,7 @@ type Server struct {
 	resourceSlots     chan struct{}
 	publicSaleSlots   chan struct{}
 	saleCache         publicSaleCache
+	intervals         intervalState
 	jobWake           chan struct{}
 	backgroundMu      sync.Mutex
 	backgroundStarted bool

@@ -239,6 +239,9 @@ func (s *Server) scheduler(ctx context.Context) {
 			if e := s.processDueSchedules(now.UTC()); e != nil {
 				s.log(LogEntry{Level: "ERROR", Message: "Schedule transaction failed", Component: "schedules"})
 			}
+			if e := s.processIntervalTasks(now.UTC()); e != nil {
+				s.log(LogEntry{Level: "ERROR", Message: "Interval scheduling failed", Component: "jobs"})
+			}
 		}
 	}
 }

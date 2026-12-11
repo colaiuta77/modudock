@@ -79,6 +79,6 @@ manifest 파일은 `modudock.json`이다. 필수 값은 schema_version=1, protoc
 
 artifact key는 `linux-amd64`, `linux-arm64`, 개발용 `windows-amd64` 등이고 값은 `{url,sha256,executable}`다. 파일은 zip 아카이브이며 URL은 해당 GitHub 저장소의 Release download URL이다.
 
-tasks는 `[{id,title,input_schema,timeout_seconds,idempotent}]`, resources는 `[{id,methods,input_schema,timeout_seconds}]`, menus는 `[{id,title,icon,resource?}]`, settings_schema는 JSON Schema 객체다. 미선언 권한·런타임은 거부한다. 기본 실행에는 별도 런타임이 없다.
+tasks는 `[{id,title,input_schema,timeout_seconds,idempotent,interval_seconds?}]`, resources는 `[{id,methods,input_schema,timeout_seconds}]`, menus는 `[{id,title,icon,resource?}]`, settings_schema는 JSON Schema 객체다. 미선언 권한·런타임은 거부한다. 기본 실행에는 별도 런타임이 없다.
 
 프로세스 stdin에 JSON 한 줄을 전송한다. `{protocol_version:1,operation:"health|task|resource",task_id?,resource?,method?,input:{},settings:{},data_dir:"...",run_id?}`. stdout은 줄별 JSON 이벤트 `{type:"progress",progress:0..100}` 또는 최종 `{type:"result",result:{...}}`다. health는 result에 `{healthy:true,protocol_version:1}`를 반환한다. stderr는 제한된 로그다. 마지막 result 뒤 추가 출력·여러 result·유효하지 않은 메시지는 오류다.
