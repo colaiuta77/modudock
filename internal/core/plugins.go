@@ -324,6 +324,28 @@ func (s *Server) install(ctx context.Context, repository, ref, expectedID string
 			return Plugin{}, errors.New("artifact belongs to another repository")
 		}
 	}
+	a, ok := m.Artifacts[runtime.GOOS+"-"+runtime.GOARCH]
+	if !ok {
+		return Plugin{}, errors.New("no artifact for this platform")
+	}
+	archive, e := s.download(ctx, a.URL, repo, true, maxArchiveBytes)
+	if e != nil {
+		return Plugin{}, e
+	}
+	return s.installArchive(ctx, repo, commit.SHA, data, archive)
+}
+
+func (s *Server) installArchive(ctx context.Context, repo, revision string, data, archive []byte) (Plugin, error) {
+	m, e := parseManifest(data)
+	if e != nil {
+		return Plugin{}, e
+	}
+	for _, artifact := range m.Artifacts {
+		owner, err := repositoryFromArtifact(artifact.URL)
+		if err != nil || owner != repo {
+			return Plugin{}, errors.New("artifact belongs to another repository")
+		}
+	}
 	old, e := s.plugin(m.ID)
 	exists := e == nil
 	if e != nil && !errors.Is(e, sql.ErrNoRows) {
@@ -346,9 +368,8 @@ func (s *Server) install(ctx context.Context, repository, ref, expectedID string
 	if !ok {
 		return Plugin{}, errors.New("no artifact for this platform")
 	}
-	archive, e := s.download(ctx, a.URL, repo, true, maxArchiveBytes)
-	if e != nil {
-		return Plugin{}, e
+	if len(archive) > maxArchiveBytes {
+		return Plugin{}, errors.New("archive exceeds limit")
 	}
 	digest := sha256.Sum256(archive)
 	if !strings.EqualFold(hex.EncodeToString(digest[:]), a.SHA256) {
@@ -396,7 +417,7 @@ func (s *Server) install(ctx context.Context, repository, ref, expectedID string
 		return Plugin{}, e
 	}
 	defer tx.Rollback()
-	if _, e = tx.Exec(`INSERT INTO releases(id,plugin_id,version,commit_sha,data_schema_version,created_at,manifest,executable) VALUES(?,?,?,?,?,?,?,?)`, releaseID, m.ID, m.Version, commit.SHA, m.DataSchemaVersion, nowString(), string(data), executable); e != nil {
+	if _, e = tx.Exec(`INSERT INTO releases(id,plugin_id,version,commit_sha,data_schema_version,created_at,manifest,executable) VALUES(?,?,?,?,?,?,?,?)`, releaseID, m.ID, m.Version, revision, m.DataSchemaVersion, nowString(), string(data), executable); e != nil {
 		return Plugin{}, e
 	}
 	if exists {
@@ -987,8 +1008,14 @@ func (s *Server) resource(w http.ResponseWriter, r *http.Request, p principal) {
 			}
 			input[key] = values[0]
 		}
-	} else if !decodeJSON(w, r, &input) {
-		return
+	} else {
+		limit := int64(64 << 10)
+		if plugin.ID == "local-mart-sale" && resource.ID == "sales" {
+			limit = 384 << 10
+		}
+		if !decodeJSONLimit(w, r, &input, limit) {
+			return
+		}
 	}
 	if validateInput(resource.InputSchema, input) != nil {
 		apiError(w, 400, "invalid_input", "Resource input does not match schema")
@@ -1001,24 +1028,30 @@ func (s *Server) resource(w http.ResponseWriter, r *http.Request, p principal) {
 		apiError(w, 429, "resource_busy", "Too many resource calls")
 		return
 	}
-	settings, e := s.settings(plugin.ID)
-	if e != nil {
-		internalError(w)
-		return
+	result, e := s.invokeResource(r.Context(), plugin, *resource, r.Method, input)
+	if r.Method != "GET" {
+		// A write may have reached plugin data even when the process reports failure.
+		s.saleCache.invalidate()
 	}
-	_, executable, e := s.release(plugin.ActiveReleaseID)
-	if e != nil {
-		internalError(w)
-		return
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), time.Duration(resource.TimeoutSeconds)*time.Second)
-	defer cancel()
-	result, e := runPlugin(ctx, executable, pluginRequest{ProtocolVersion: 1, Operation: "resource", Resource: resource.ID, Method: r.Method, Input: input, Settings: settings, DataDir: filepath.Join(s.dataDir, "plugin-data", plugin.ID)}, nil, nil)
 	if e != nil {
 		apiError(w, 502, "plugin_failed", "Resource process failed")
 		return
 	}
 	writeJSON(w, 200, result)
+}
+
+func (s *Server) invokeResource(parent context.Context, plugin Plugin, resource Resource, method string, input map[string]any) (map[string]any, error) {
+	settings, e := s.settings(plugin.ID)
+	if e != nil {
+		return nil, e
+	}
+	_, executable, e := s.release(plugin.ActiveReleaseID)
+	if e != nil {
+		return nil, e
+	}
+	ctx, cancel := context.WithTimeout(parent, time.Duration(resource.TimeoutSeconds)*time.Second)
+	defer cancel()
+	return runPlugin(ctx, executable, pluginRequest{ProtocolVersion: 1, Operation: "resource", Resource: resource.ID, Method: method, Input: input, Settings: settings, DataDir: filepath.Join(s.dataDir, "plugin-data", plugin.ID)}, nil, nil)
 }
 
 const timestampFormat = "2006-01-02T15:04:05.000000000Z07:00"

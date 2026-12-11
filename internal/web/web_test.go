@@ -29,3 +29,22 @@ func TestMissingBuildIsExplicit(t *testing.T) {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
 }
+
+func TestFrontendCannotServeReservedRadioAssets(t *testing.T) {
+	files := fstest.MapFS{
+		"index.html":                             {Data: []byte("console")},
+		"jazzradio/style.css":                    {Data: []byte("radio style")},
+		"jazzradio/vendor/mpg123-decoder.min.js": {Data: []byte("decoder")},
+	}
+	for _, target := range []string{"/jazzradio/style.css", "/jazzradio%2fstyle.css", "/%6aazzradio%2Fstyle.css", "/jazzradio%2Fvendor%2fmpg123-decoder.min.js", "/other%2f..%2fjazzradio%2fstyle.css", "/jazzradio"} {
+		for _, method := range []string{"GET", "HEAD"} {
+			t.Run(method+target, func(t *testing.T) {
+				w := httptest.NewRecorder()
+				Handler(files).ServeHTTP(w, httptest.NewRequest(method, target, nil))
+				if w.Code != 404 {
+					t.Fatalf("reserved radio asset reached generic frontend: %d %s", w.Code, w.Body)
+				}
+			})
+		}
+	}
+}
