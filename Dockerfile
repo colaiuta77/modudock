@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 FROM --platform=$BUILDPLATFORM node:24.22.1-trixie-slim AS node
-FROM --platform=$BUILDPLATFORM golang:1.27.3-trixie AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-trixie AS build
 COPY --from=node /usr/local/ /usr/local/
 WORKDIR /src
 COPY go.mod go.sum ./
