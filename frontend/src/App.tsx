@@ -19,7 +19,6 @@ import {
   PanelLeftOpen,
   Puzzle,
   RefreshCw,
-  Radio,
   ScrollText,
   Settings,
   ShieldCheck,
@@ -65,7 +64,6 @@ import { SecurityPage } from "./Security";
 import { passkeyBrowserSupport, PasskeyCancelled } from "./webauthn";
 import { RunsPage, SchedulesPage, LogsPage } from "./Operations";
 import { PluginsPage, PluginWorkspace } from "./Plugins";
-import { JazzRadioWorkspace } from "./JazzRadioWorkspace";
 import { useDisplayPreferences } from "./display-preferences";
 import { AccountMenu, PreferencesPanel, ThemeMenu } from "./ConsoleControls";
 
@@ -96,7 +94,6 @@ const menuIcons: Record<string, LucideIcon> = {
   history: History,
   list: ListTree,
   zap: Zap,
-  radio: Radio,
 };
 
 function Login({ onLogin }: { onLogin: (user: User) => void }) {
@@ -671,8 +668,7 @@ function Console({
             </Tabs>
           )}
           {view === "password" && <PasswordPage {...props} onSignedOut={onSignedOut} />}
-          <JazzRadioWorkspace key={user.id} userId={user.id} visible={view.split(":")[1] === "jazzradio" && view.startsWith("plugin:")} revision={revision} />
-          {view.startsWith("plugin:") && view.split(":")[1] !== "jazzradio" && (
+          {view.startsWith("plugin:") && (
             <PluginWorkspace
               key={view}
               {...props}

@@ -41,6 +41,8 @@ type Task struct {
 	InputSchema    map[string]any `json:"input_schema"`
 	TimeoutSeconds int            `json:"timeout_seconds"`
 	Idempotent     bool           `json:"idempotent"`
+	// IntervalSeconds makes the core run the task with an empty input on a fixed period.
+	IntervalSeconds int `json:"interval_seconds,omitempty"`
 }
 type Resource struct {
 	ID             string         `json:"id"`
@@ -100,6 +102,9 @@ func parseManifest(data []byte) (Manifest, error) {
 			return m, errors.New("invalid task")
 		}
 		seen[task.ID] = true
+		if task.IntervalSeconds != 0 && (task.IntervalSeconds < 60 || task.IntervalSeconds > 86400 || task.TimeoutSeconds >= task.IntervalSeconds) {
+			return m, errors.New("interval_seconds must be 60-86400 and longer than the task timeout")
+		}
 		if _, e := compileSchema(task.InputSchema); e != nil {
 			return m, fmt.Errorf("task schema: %w", e)
 		}

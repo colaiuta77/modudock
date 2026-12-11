@@ -23,7 +23,7 @@ func main() {
 	}
 }
 func pack() error {
-	output := flag.String("output", "dist/local-mart-sale-1.0.0", "New output directory")
+	output := flag.String("output", "dist/local-mart-sale-1.1.0", "New output directory")
 	flag.Parse()
 	if flag.NArg() != 0 {
 		return errors.New("unexpected arguments")

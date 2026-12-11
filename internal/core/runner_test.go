@@ -33,6 +33,14 @@ func TestRunnerProcessHelper(t *testing.T) {
 		fmt.Println(`{"type":"result","result":{"status":200,"data":{"content_text":"fixture","id":"sale-1"}}}`)
 		os.Exit(0)
 	}
+	switch request.TaskID {
+	case "idle-tick":
+		fmt.Println(`{"type":"result","result":{}}`)
+		os.Exit(0)
+	case "busy-tick":
+		fmt.Println(`{"type":"result","result":{"published":1}}`)
+		os.Exit(0)
+	}
 	switch request.Input["mode"] {
 	case "hang":
 		time.Sleep(time.Minute)

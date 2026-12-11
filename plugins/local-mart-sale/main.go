@@ -91,7 +91,7 @@ func handle(r request, client *http.Client) (map[string]any, error) {
 	}
 	switch r.TaskID {
 	case "publish":
-		b, err := publishBatch(db, r.Input)
+		b, err := publishBatch(db, r.Input, setting(r.Settings, "store_name", "우리동네마트"))
 		if err != nil {
 			return nil, err
 		}
@@ -100,6 +100,8 @@ func handle(r request, client *http.Client) (map[string]any, error) {
 			return nil, err
 		}
 		return map[string]any{"sale_batch_id": b.ID, "version": b.Version, "push_status": status}, nil
+	case "publish-due":
+		return publishDue(db, r.Settings, client, time.Now())
 	case "send-notification":
 		b, err := findBatch(db, text(r.Input, "sale_batch_id"))
 		if err != nil {

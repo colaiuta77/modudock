@@ -33,11 +33,6 @@ func Handler(files fs.FS) http.Handler {
 			return
 		}
 		name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
-		// 라디오 자산은 인증된 전용 라우트만 제공하며 인코딩 경로 우회를 막는다.
-		if name == "jazzradio" || strings.HasPrefix(name, "jazzradio/") {
-			http.NotFound(w, r)
-			return
-		}
 		if name == "" {
 			name = "index.html"
 		}

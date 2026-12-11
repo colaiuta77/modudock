@@ -1,7 +1,0 @@
-{
- "schema_version":1,"protocol_version":1,"core_api":1,
- "id":"jazzradio","name":"Jazz Radio","version":"1.8.1","data_schema_version":1,
- "artifacts":{},"menus":[{"id":"radio","title":"Jazz Radio","icon":"radio","resource":"radio"}],
- "resources":[{"id":"radio","methods":["GET"],"timeout_seconds":10,"input_schema":{"type":"object","additionalProperties":false,"properties":{"station":{"type":"string","enum":["relaxingjazz","radio-swiss-jazz","jazz24"]}}}}],
- "tasks":[],"settings_schema":{"type":"object","additionalProperties":false,"properties":{}}
-}

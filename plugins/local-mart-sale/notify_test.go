@@ -47,7 +47,7 @@ func TestFCMPayloadAndOnlyOneSendPerVersion(t *testing.T) {
 		t.Fatal(e)
 	}
 	defer db.Close()
-	published, e := publishBatch(db, map[string]any{"sale_batch_id": b["id"], "version": b["version"], "updated_at": b["updated_at"]})
+	published, e := publishBatch(db, map[string]any{"sale_batch_id": b["id"], "version": b["version"], "updated_at": b["updated_at"]}, "우리동네마트")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -103,7 +103,7 @@ func TestUncertainDeliveryDoesNotAutomaticallyResend(t *testing.T) {
 		t.Fatal(e)
 	}
 	defer db.Close()
-	p, e := publishBatch(db, map[string]any{"sale_batch_id": b["id"], "version": b["version"], "updated_at": b["updated_at"]})
+	p, e := publishBatch(db, map[string]any{"sale_batch_id": b["id"], "version": b["version"], "updated_at": b["updated_at"]}, "우리동네마트")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -138,7 +138,7 @@ func TestTemporaryFCMErrorsStayRetryable(t *testing.T) {
 		if e != nil {
 			t.Fatal(e)
 		}
-		p, e := publishBatch(db, map[string]any{"sale_batch_id": b["id"], "version": b["version"], "updated_at": b["updated_at"]})
+		p, e := publishBatch(db, map[string]any{"sale_batch_id": b["id"], "version": b["version"], "updated_at": b["updated_at"]}, "우리동네마트")
 		if e != nil {
 			t.Fatal(e)
 		}

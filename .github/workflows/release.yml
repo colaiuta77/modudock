@@ -26,7 +26,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - uses: actions/setup-go@v7.0.0
         with:
-          go-version: 1.27.3
+          go-version: 1.27.5
       - run: go test -race ./...
       - run: go vet ./...
       - run: bash -n scripts/install.sh scripts/test-install.sh scripts/test-install-dsm.sh scripts/test-uninstall.sh && bash scripts/test-install.sh && bash scripts/test-install-dsm.sh && bash scripts/test-uninstall.sh
@@ -69,7 +69,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - uses: actions/setup-go@v7.0.0
         with:
-          go-version: 1.27.3
+          go-version: 1.27.5
       - run: sh scripts/build.sh
         env:
           GOOS: ${{ matrix.os }}

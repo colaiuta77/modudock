@@ -43,7 +43,7 @@ docker compose up -d --no-build
 
 ## 소스 빌드
 
-개발 환경은 Go 1.27.3과 Node.js 24.22.1입니다. 결과는 `dist/`에 생성됩니다.
+개발 환경은 Go 1.27.5 이상과 Node.js 24.22.1입니다. 결과는 `dist/`에 생성됩니다.
 
 ```sh
 sh scripts/build.sh

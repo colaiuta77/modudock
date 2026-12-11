@@ -1206,3 +1206,10 @@ progress::-moz-progress-bar {
 .sale-workspace textarea { min-height: 20rem; line-height: 1.7; }
 .sale-workspace .sale-text { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.8; }
 .sale-workspace .table-scroll small { max-width: 22rem; white-space: normal; }
+.sale-workspace .sale-items { border: 1px solid var(--border, #e5e7eb); border-radius: 0.5rem; padding: 0.75rem 1rem 1rem; min-width: 0; }
+.sale-workspace .sale-items legend { padding: 0 0.25rem; font-weight: 600; }
+.sale-workspace .sale-items td { padding: 0.25rem; }
+.sale-workspace .sale-items td input { min-width: 5rem; }
+.sale-workspace .sale-item-list { margin: 0; padding-left: 1.25rem; line-height: 1.8; }
+.sale-workspace .table-scroll td small { display: block; }
+.sale-workspace .sale-schedule .actions { align-items: flex-end; }

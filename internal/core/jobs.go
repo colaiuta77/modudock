@@ -12,7 +12,10 @@ import (
 	"time"
 )
 
-const jobConcurrency = 2
+const jobConcurrency = 4
+
+// A single plugin may hold at most this many workers so one slow plugin cannot starve the others.
+const jobsPerPlugin = 2
 const maxQueuedJobs = 1000
 
 var errConflict = errors.New("conflicting idempotency key")
@@ -33,16 +36,17 @@ type Run struct {
 	Error      string         `json:"error"`
 	Input      map[string]any `json:"input,omitempty"`
 	Result     map[string]any `json:"result,omitempty"`
+	ScheduleID string         `json:"-"`
 }
 
-const runColumns = "id,plugin_id,release_id,task_id,state,progress,created_at,started_at,finished_at,error,input,result"
+const runColumns = "id,plugin_id,release_id,task_id,state,progress,created_at,started_at,finished_at,error,input,result,schedule_id"
 
 type rowScanner interface{ Scan(...any) error }
 
 func scanRun(row rowScanner) (Run, error) {
 	var r Run
 	var input, result string
-	e := row.Scan(&r.ID, &r.PluginID, &r.ReleaseID, &r.TaskID, &r.State, &r.Progress, &r.CreatedAt, &r.StartedAt, &r.FinishedAt, &r.Error, &input, &result)
+	e := row.Scan(&r.ID, &r.PluginID, &r.ReleaseID, &r.TaskID, &r.State, &r.Progress, &r.CreatedAt, &r.StartedAt, &r.FinishedAt, &r.Error, &input, &result, &r.ScheduleID)
 	if e != nil {
 		return r, e
 	}
@@ -172,7 +176,7 @@ func (s *Server) StartBackground() error {
 }
 func (s *Server) claimRun() (Run, error) {
 	now := nowString()
-	return scanRun(s.db.QueryRow(`UPDATE runs SET state='running',started_at=?,finished_at='',error='',attempts=attempts+1 WHERE id=(SELECT r.id FROM runs r JOIN plugins p ON p.id=r.plugin_id WHERE r.state='queued' AND r.next_attempt_at<=? AND p.state='active' ORDER BY r.created_at,r.id LIMIT 1) AND state='queued' RETURNING `+runColumns, now, now))
+	return scanRun(s.db.QueryRow(`UPDATE runs SET state='running',started_at=?,finished_at='',error='',attempts=attempts+1 WHERE id=(SELECT r.id FROM runs r JOIN plugins p ON p.id=r.plugin_id WHERE r.state='queued' AND r.next_attempt_at<=? AND p.state='active' AND (SELECT count(*) FROM runs x WHERE x.plugin_id=r.plugin_id AND x.state='running')<? ORDER BY r.created_at,r.id LIMIT 1) AND state='queued' RETURNING `+runColumns, now, now, jobsPerPlugin))
 }
 func (s *Server) jobWorker(ctx context.Context) {
 	ticker := time.NewTicker(500 * time.Millisecond)
@@ -238,6 +242,11 @@ func (s *Server) executeRun(parent context.Context, run Run) {
 		return
 	}
 	if e == nil {
+		if strings.HasPrefix(run.ScheduleID, intervalPrefix) && len(result) == 0 {
+			// An interval tick that changed nothing leaves no history row.
+			s.discardRun(run.ID)
+			return
+		}
 		s.finishRun(run.ID, "succeeded", "", result)
 		return
 	}

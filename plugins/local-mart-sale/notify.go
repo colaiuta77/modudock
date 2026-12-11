@@ -129,7 +129,7 @@ func sendFCM(settings map[string]any, b batch, topic string, client *http.Client
 	if readErr != nil || res.StatusCode != 200 || json.Unmarshal(tokenRaw, &token) != nil || token.AccessToken == "" {
 		return fail("Firebase 인증에 실패했습니다. 서비스 계정 권한을 확인해 주세요.")
 	}
-	payload, _ := json.Marshal(map[string]any{"message": map[string]any{"topic": topic, "notification": map[string]string{"title": setting(settings, "store_name", "우리동네마트"), "body": b.Title}, "data": map[string]string{"type": "daily_sale_published", "store_id": b.StoreID, "sale_batch_id": b.ID, "version": strconv.Itoa(b.Version), "sale_date": b.SaleDate}}})
+	payload, _ := json.Marshal(map[string]any{"message": map[string]any{"topic": topic, "notification": map[string]string{"title": storeName(b, settings), "body": b.Title}, "data": map[string]string{"type": "daily_sale_published", "store_id": b.StoreID, "sale_batch_id": b.ID, "version": strconv.Itoa(b.Version), "sale_date": b.SaleDate}}})
 	req, _ = http.NewRequest("POST", "https://fcm.googleapis.com/v1/projects/"+account.ProjectID+"/messages:send", bytes.NewReader(payload))
 	req.Header.Set("Authorization", "Bearer "+token.AccessToken)
 	req.Header.Set("Content-Type", "application/json")

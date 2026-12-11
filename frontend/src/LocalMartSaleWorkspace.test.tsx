@@ -2,7 +2,12 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
-import { LocalMartSaleWorkspace, readSaleFile } from "./LocalMartSaleWorkspace";
+import {
+  LocalMartSaleWorkspace,
+  itemsForSave,
+  parseItemLines,
+  readSaleFile,
+} from "./LocalMartSaleWorkspace";
 import type { Plugin, User } from "./api";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -243,4 +248,106 @@ it("TXT는 UTF-8과 EUC-KR을 읽고 크기와 문자 수를 제한한다", asyn
   await expect(
     readSaleFile(file(new Uint8Array(), "sale.html")),
   ).rejects.toThrow("TXT");
+});
+
+it("원문의 구분자 줄만 품목으로 읽고 형식이 틀린 줄 번호를 알려 준다", () => {
+  const { items, errors } = parseItemLines(
+    "★주말 특가★\n사과 | 5,000 | 3,900원 | 1봉 | 국산\n우유 |  | 2,500\n오류 | 가격 | 없음\n홍보 문구",
+  );
+  expect(items).toEqual([
+    { name: "사과", regular_price: "5000", sale_price: "3900", unit: "1봉", note: "국산" },
+    { name: "우유", regular_price: "", sale_price: "2500", unit: "", note: "" },
+  ]);
+  expect(errors).toEqual([4]);
+});
+it("품목 저장 형식은 빈 행을 버리고 가격을 숫자로 바꾼다", () => {
+  expect(
+    itemsForSave([
+      { name: " 배 ", regular_price: "", sale_price: "4,000", unit: "", note: "" },
+      { name: "", regular_price: "", sale_price: "", unit: "", note: "" },
+    ]),
+  ).toEqual([{ name: "배", regular_price: null, sale_price: 4000, unit: "", note: "" }]);
+  expect(() =>
+    itemsForSave([{ name: "배", regular_price: "", sale_price: "무료", unit: "", note: "" }]),
+  ).toThrow("할인가");
+});
+it("게시글 내리기와 발송 불명 해제를 요청한다", async () => {
+  const posts: Record<string, unknown>[] = [];
+  vi.stubGlobal("fetch", async (path: string, opts?: RequestInit) => {
+    if (opts?.method === "POST") {
+      posts.push(JSON.parse(String(opts.body)));
+      return Response.json({ status: 200, data: { ...saved, status: "published" } });
+    }
+    return Response.json({
+      status: 200,
+      data: {
+        items: [{ ...saved, status: "published", push_status: "unknown" }],
+        total: 1,
+      },
+    });
+  });
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  await act(async () => {
+    render(
+      <LocalMartSaleWorkspace
+        {...{ user, plugin }}
+        notify={() => {}}
+        changed={() => {}}
+        settingsPanel={null}
+      />,
+    );
+  });
+  await userEvent.click(screen.getByRole("tab", { name: /게시 이력/ }));
+  await userEvent.click(await screen.findByRole("button", { name: "재발송 허용" }));
+  await waitFor(() => expect(posts).toHaveLength(1));
+  await userEvent.click(await screen.findByRole("button", { name: "내리기" }));
+  await waitFor(() =>
+    expect(posts).toEqual([
+      { action: "resolve-delivery", id: "b1", version: 2, resolution: "resend" },
+      { action: "withdraw", id: "b1" },
+    ]),
+  );
+});
+it("저장된 초안만 한국시간 기준으로 예약한다", async () => {
+  const posts: Record<string, unknown>[] = [];
+  vi.stubGlobal("fetch", async (path: string, opts?: RequestInit) => {
+    if (path.includes("?id=b1"))
+      return Response.json({ status: 200, data: saved });
+    if (opts?.method === "POST") {
+      const input = JSON.parse(String(opts.body));
+      posts.push(input);
+      return Response.json({
+        status: 200,
+        data: { ...saved, scheduled_at: "2026-12-12T00:30:00Z", updated_at: "s2" },
+      });
+    }
+    return Response.json({ status: 200, data: { items: [saved], total: 1 } });
+  });
+  await act(async () => {
+    render(
+      <LocalMartSaleWorkspace
+        {...{ user, plugin }}
+        notify={() => {}}
+        changed={() => {}}
+        settingsPanel={null}
+      />,
+    );
+  });
+  await userEvent.click(screen.getByRole("tab", { name: /게시 이력/ }));
+  await userEvent.click(await screen.findByRole("button", { name: "열기" }));
+  const when = await screen.findByLabelText("예약 게시 시각");
+  await userEvent.type(when, "2026-12-12T09:30");
+  await userEvent.click(screen.getByRole("button", { name: "예약 게시" }));
+  await waitFor(() =>
+    expect(posts).toEqual([
+      {
+        action: "schedule",
+        id: "b1",
+        version: 2,
+        updated_at: "stamp",
+        scheduled_at: "2026-12-12T09:30:00+09:00",
+      },
+    ]),
+  );
+  expect(await screen.findByText(/2026-12-12 09:30 \(한국시간\)/)).toBeTruthy();
 });
