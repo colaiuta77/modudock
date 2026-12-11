@@ -1029,6 +1029,10 @@ func (s *Server) resource(w http.ResponseWriter, r *http.Request, p principal) {
 		return
 	}
 	result, e := s.invokeResource(r.Context(), plugin, *resource, r.Method, input)
+	if r.Method != "GET" {
+		// A write may have reached plugin data even when the process reports failure.
+		s.saleCache.invalidate()
+	}
 	if e != nil {
 		apiError(w, 502, "plugin_failed", "Resource process failed")
 		return

@@ -130,3 +130,37 @@ func TestUncertainDeliveryDoesNotAutomaticallyResend(t *testing.T) {
 		t.Fatalf("%s %s %v", status, issue, e)
 	}
 }
+func TestTemporaryFCMErrorsStayRetryable(t *testing.T) {
+	for _, code := range []int{429, 500, 503} {
+		dir := t.TempDir()
+		b := draft(t, dir, "본문")
+		db, e := openStore(dir)
+		if e != nil {
+			t.Fatal(e)
+		}
+		p, e := publishBatch(db, map[string]any{"sale_batch_id": b["id"], "version": b["version"], "updated_at": b["updated_at"]})
+		if e != nil {
+			t.Fatal(e)
+		}
+		sends := 0
+		answer := code
+		client := &http.Client{Transport: transport(func(r *http.Request) (*http.Response, error) {
+			if r.URL.Host == "oauth2.googleapis.com" {
+				return responseJSON(200, `{"access_token":"x"}`), nil
+			}
+			sends++
+			if sends == 1 {
+				return responseJSON(answer, `{"error":{}}`), nil
+			}
+			return responseJSON(200, `{"name":"projects/mart-test/messages/2"}`), nil
+		})}
+		settings := map[string]any{"fcm_enabled": true, "fcm_service_account_file": credential(t)}
+		if status, e := notify(db, settings, p, client); e == nil || status != "failed" {
+			t.Fatalf("HTTP %d: %s %v", code, status, e)
+		}
+		if status, e := notify(db, settings, p, client); e != nil || status != "sent" || sends != 2 {
+			t.Fatalf("HTTP %d retry: %s %v %d", code, status, e, sends)
+		}
+		db.Close()
+	}
+}

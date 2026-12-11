@@ -138,6 +138,10 @@ func sendFCM(settings map[string]any, b batch, topic string, client *http.Client
 		return "", "unknown", errors.New("FCM 응답을 확인하지 못했습니다. 앱 수신 여부를 확인해 주세요.")
 	}
 	defer res.Body.Close()
+	// FCM documents 429/500/503 as not sent and safe to retry; only an unreadable outcome stays unknown.
+	if res.StatusCode == 429 || res.StatusCode == 500 || res.StatusCode == 503 {
+		return fail(fmt.Sprintf("FCM 서버가 일시적으로 요청을 처리하지 못했습니다. HTTP %d. 잠시 후 알림 재시도를 눌러 주세요.", res.StatusCode))
+	}
 	if res.StatusCode >= 400 && res.StatusCode < 500 {
 		return fail(fmt.Sprintf("FCM 전송이 거부되었습니다. HTTP %d. 프로젝트·권한·주제를 확인해 주세요.", res.StatusCode))
 	}

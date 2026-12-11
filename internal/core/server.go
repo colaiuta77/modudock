@@ -45,6 +45,7 @@ type Server struct {
 	pluginHTTP        *http.Client
 	resourceSlots     chan struct{}
 	publicSaleSlots   chan struct{}
+	saleCache         publicSaleCache
 	radioHTTP         *http.Client
 	radioSlots        chan struct{}
 	jobWake           chan struct{}
@@ -286,6 +287,8 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request, p principal) {
 	writeJSON(w, 200, counts)
 }
 func (s *Server) notify() {
+	// Every state change that can affect public sale reads passes through notify.
+	s.saleCache.invalidate()
 	s.eventMu.Lock()
 	defer s.eventMu.Unlock()
 	for change := range s.subscribers {
